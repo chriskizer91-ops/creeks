@@ -2,7 +2,7 @@
    against what real creeks do. Each check says in words what it expects.
 
      node tools/creek-test.js              everything (about 3 minutes on 4 cores without a graphics card)
-     node tools/creek-test.js bends step   only these groups: balance bends step bare roots stones spill tools
+     node tools/creek-test.js bends step   only these groups: balance bends step bare roots stones spill pond tools
 
    Groups run side by side, two at a time. Exit code 1 if anything fails. */
 'use strict';
@@ -87,6 +87,21 @@ const GROUPS = {
       await f.year(); await f.year(); const m = await f.measure();
       check('spill', 'log steps fill the ditch behind them', m.bedChange > 0.15, 'bed up ' + f2(m.bedChange) + ' m in two years');
       check('spill', 'mud settles in sheets, not in a checkerboard', m.checker < 10, m.checker + ' odd cells');
+    } finally { await f.close(); }
+  },
+  /** Deep, still water while the creek runs low (a pond behind a log step or a dam): the surface must go flat and stay flat. Once it did not:
+   *  the time step is chosen from the flow, and it was too long for deep ponds, so the water jumped from cell to cell and stirred up the mud. */
+  async pond() {
+    const f = await F.open({ setup: 'ditch', dx: 1, phys: { feed: 0, srcMud: 0 } });
+    try {
+      const r = await f.eval(() => {
+        const { sim, w } = F, nx = w.nx, T = F.T0.slice(), x0 = 80, x1 = 160, y0 = 120, y1 = 200;                       // a square pond 3.5 m deep, no way out
+        for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const k = (j * nx + i) * 4; T[k] = 5; T[k + 1] = 4; T[k + 2] = 0; }
+        w.water.fill(0); for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) w.water[j * nx + i] = 3.5 + 0.2 * Math.sin(i / 6);
+        sim.reset(); sim.restore(T, null, null); sim.setSources([]); sim.setDtFromFlow(0.5); sim.step(1500);
+        const a = sim.readTerrain(), W = sim.readWater(); const H = (k) => a[k] + W[k]; let lo = 99, hi = -99, v = 0, jag = 0; for (let j = y0 + 2; j < y1 - 2; j++) for (let i = x0 + 2; i < x1 - 2; i++) { const k = (j * nx + i) * 4, h = H(k); jag = Math.max(jag, Math.abs(h - (H(k - 4) + H(k + 4) + H(k - nx * 4) + H(k + nx * 4)) / 4)); lo = Math.min(lo, h); hi = Math.max(hi, h); v = Math.max(v, Math.hypot(W[k + 2], W[k + 3])); } return { rough: hi - lo, jag, v };
+      });
+      check('pond', 'a deep pond stays smooth at low flow (only a long, dying slosh is left)', r.jag < 0.05 && r.rough < 0.25 && r.v < 0.3, 'jumps from cell to cell ' + (100 * r.jag).toFixed(2) + ' cm, slosh ' + (100 * r.rough).toFixed(0) + ' cm (it began with 40), fastest water ' + f2(r.v) + ' m/s');
     } finally { await f.close(); }
   },
   /** The player's tools do what they say, and undo takes them back, stones and all. */

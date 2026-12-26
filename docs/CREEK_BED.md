@@ -10,6 +10,7 @@ ranch and the stream table (`docs/STREAM_TABLE.md`).
 |---|---|---|
 | **The current near the bed** | The speed is averaged over a few squares, and the engine works out how sharply the water is turning. That is carried a little way downstream, because the swirl in a bend takes time to start and to stop. | `shear` |
 | **Mud** | Fast water picks soil up, slow water drops it. In deep water it takes longer to sink, so it travels further. Where a flood climbs out of the creek it slows down and drops most of its mud right beside the bank, which is how the low ridges along real creeks (natural levees) are made. Mud that has just settled washes out again more easily than old soil. A skin of gravel shields the soil below it. | `erode` |
+| **Wash on slopes** | Rain running off a hillside in a thin sheet takes soil with it, more on steeper ground. This counts only while the water is thin (it fades out between 8 and 24 cm deep). In deeper water the push comes from how steeply the water's own surface runs downhill, not from the bumps under it. | `erode`, `capSheet`, `level` |
 | **Gravel** | Stones do not float along, they roll. Below a certain push nothing moves; above it they roll faster and faster. | `bed`, `rolls` |
 | **Bends** | In a bend the water turns over like a corkscrew: fast at the top toward the outside, and along the bed toward the inside. It sweeps stones to the inside, so a bar builds there and the outside gets deep. | `bed`, `rolls` |
 | **Banks** | The current eats at the foot of a bank, hardest on the outside of a bend. Roots hold it, but only as deep as they reach: a bank taller than its roots is eaten from under them. | `bed`, `eats` |
@@ -53,6 +54,20 @@ hungry water digs. It cannot be trusted for how many feet a real bank will lose.
 - There is one size of stone. Real beds sort themselves, coarse on top.
 - Bends slide and grow, but a loop pinching itself off (an oxbow) has not been seen in the tests.
 - Banks do not know about seepage, frost, or cattle on foot.
+
+## Three faults worth remembering
+
+Each of these once broke the ground up into a checkerboard (every other square high, the ones between low) or bent the results. The tests watch for them.
+
+- **Wash under deep water.** The hillside wash used to look only at the steepness of the ground. Under a pond that ate the sides of every small ridge
+  and dropped the soil on its crest. Hence the depth limit above. (`creek-test spill`)
+- **Ponds too deep for the time step.** The step is chosen from the flow, so a deep pond while the creek ran low was too deep for it, and its surface
+  broke up by metres. Waves are now slowed, only there, to what the step can follow. (`creek-test pond`)
+- **Loaded dice.** Seeds sprouted on about 6% of the bare squares a year whatever chance was asked for, because the random numbers came out in sixteenths.
+  They are whole-number dice now. (`creek-test tools`)
+
+One more habit: the shaders do not read lists of numbers with a changing index (`tab()` in `sim.js` writes them as plain if-chains). Some phones get
+those lists wrong, and that is the suspected reason why the ground did not draw on the Pixel 7a in Low Water.
 
 ## Checking it
 

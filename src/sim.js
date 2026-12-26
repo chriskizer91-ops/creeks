@@ -88,7 +88,10 @@ float through(ivec2 p, int k, vec4 t, float depth, float n0, float H, float f){
   } else if (k==3){ hn = t.r - u_outSlope*u_dx; Hn = hn + depth; nn = n0; }   // open edge at the bottom: the creek carries on downhill at its own slope
   else return 0.;                                      // other edges are walls
   float dEff = max(max(H,Hn) - max(t.r,hn), 0.);
-  float fp = f + u_dt*G*dEff*(H-Hn);
+  // The step is chosen from the flow, so a deep pond at low water can be too deep for it: its waves would outrun the cells and the surface would
+  // break up. There, and only there, waves are slowed to what the step can follow. Running creeks stay well under this limit.
+  float wave = G*dEff*u_dt*u_dt/(u_dx*u_dx), g = G*min(1., 0.18/max(wave,1e-6));
+  float fp = f + u_dt*g*dEff*(H-Hn);
   if (dEff < 1e-5 || fp <= 0.) return 0.;
   float nm = 0.5*(n0+nn);
   fp /= 1. + u_dt*G*nm*nm*fp/(u_dx*pow(max(dEff,1e-3),2.3333));
@@ -175,6 +178,8 @@ void main(){
   FS.erode = HEAD + `
 uniform sampler2D u_T, u_W, u_M, u_B, u_G, u_H; uniform float u_soft;
 layout(location=0) out vec4 oT; layout(location=1) out vec4 oW; layout(location=2) out vec4 oG;
+/** Water level in the cell at q, whose ground is at h. No water there: its ground if that lies lower than here (H), else no slope that way. */
+float level(float h, ivec2 q, ivec2 mx, float H){ float d = texelFetch(u_W,clamp(q,ivec2(0),mx),0).r; return d > 0.005 ? h + d : min(h, H); }
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec4 t = texelFetch(u_T,p,0), w = texelFetch(u_W,p,0), m = texelFetch(u_M,p,0), g = texelFetch(u_G,p,0);
@@ -187,7 +192,11 @@ void main(){
     ivec2 mx = u_n-ivec2(1);
     float hL = texelFetch(u_T,clamp(p+ivec2(-1,0),ivec2(0),mx),0).r, hR = texelFetch(u_T,clamp(p+ivec2(1,0),ivec2(0),mx),0).r;
     float hU = texelFetch(u_T,clamp(p+ivec2(0,-1),ivec2(0),mx),0).r, hD = texelFetch(u_T,clamp(p+ivec2(0,1),ivec2(0),mx),0).r;
-    float slope = length(vec2(hR-hL, hD-hU))/(2.*u_dx), sinA = slope/sqrt(1.+slope*slope);
+    float slope = length(vec2(hR-hL, hD-hU))/(2.*u_dx);
+    // the current is driven by how steeply the water itself runs downhill, not by the ground under it: the surface over a bump on the bed is flat,
+    // and down a steep gully it is as steep as the gully. (A dry bank beside the water does not tilt it.)
+    float H = h0 + d, sL = level(hL,p+ivec2(-1,0),mx,H), sR = level(hR,p+ivec2(1,0),mx,H), sU = level(hU,p+ivec2(0,-1),mx,H), sD = level(hD,p+ivec2(0,1),mx,H);
+    float fallS = length(vec2(sR-sL, sD-sU))/(2.*u_dx), sinA = fallS/sqrt(1.+fallS*fallS);
     vec4 flow = texelFetch(u_H,p,0); float sp = length(flow.rg);
     // mud trades places with the bed as fast as it sinks: in deep water that takes longer, so it travels
     float trade = FALL/max(flow.a, d);

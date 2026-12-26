@@ -59,8 +59,8 @@ topsoil over paler subsoil over the pale limy layer on the rock. The **🟠 Stor
   `example` is a reference module that is not loaded by default (`?addmods=example`).
 - `tools/bundle.py` packs everything into one html file (`--embed`: pictures too, so it opens straight from disk on a computer or a phone)
 - `tools/smoke.js`, `tools/testlib.js`  the browser smoke test (headless Chromium, software GL); `tools/layout.js` the screen-size check
-- `tools/creek-test.js` checks that the creek bed behaves like a creek (bars inside, retreat outside, steps climbing upstream, roots, braids);
-  `tools/flume.js` runs one reach, prints numbers and saves pictures
+- `tools/creek-test.js` checks that the creek bed behaves like a creek (bars inside, retreat outside, steps climbing upstream, roots, braids, still ponds);
+  `tools/flume.js` runs one reach, prints numbers and saves pictures; `tools/bench-test.js` checks the stream table's screen (`touch`, `states`, `view`)
 - `tools/river-test.js`, `tools/river-calibrate.js`, `tools/river-selftest.js`  run the river model in Node (see `docs/RIVER_SCALE.md`)
 - `assets/pictures/`, `assets/extras/`  the painted pictures
 
