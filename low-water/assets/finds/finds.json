@@ -1,0 +1,265 @@
+{
+ "ptychodus": {
+  "name": "Ptychodus tooth",
+  "about": "A shark tooth made for crushing, not biting. Ptychodus had hundreds of these ridged blocks fitted together like cobblestones, and used them to crack shells.",
+  "age": "about 90 million years",
+  "kind": "fossil",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Ptychodus",
+   "https://northtexasfossils.com/arcadiapark.htm"
+  ],
+  "leave": false
+ },
+ "squalicorax": {
+  "name": "Crow shark tooth",
+  "about": "Run a fingernail along the edge and feel the tiny saw. Crow sharks caught fish, but bite marks on bones show they also cleaned up animals that were already dead.",
+  "age": "about 90 million years",
+  "kind": "fossil",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Squalicorax",
+   "https://northtexasfossils.com/arcadiapark.htm"
+  ],
+  "leave": false
+ },
+ "cretoxyrhina": {
+  "name": "Ginsu shark tooth",
+  "about": "Smooth edges, no saw: this one worked like a kitchen knife, and it gets its nickname from a brand of them. The shark grew up to about 8 metres long and ate mosasaurs, plesiosaurs and giant fish.",
+  "age": "about 90 million years",
+  "kind": "fossil",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Cretoxyrhina",
+   "https://northtexasfossils.com/arcadiapark.htm"
+  ],
+  "leave": false
+ },
+ "xiphactinus": {
+  "name": "Big fish backbone",
+  "about": "One bone from the back of Xiphactinus, a fish that grew 5 metres long. The rings on its face were laid down as the fish grew, a little like rings in a tree.",
+  "age": "about 85 to 90 million years",
+  "kind": "fossil",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Xiphactinus",
+   "https://en.wikipedia.org/wiki/Austin_Chalk"
+  ],
+  "leave": false
+ },
+ "inoceramus": {
+  "name": "Inoceramus clam",
+  "about": "A giant clam that lay on the soft bottom of the chalk sea; some of its relatives grew wider than a door. Look at the broken edge: the shell is built from tiny upright crystals, packed like pencils in a box.",
+  "age": "about 86 million years",
+  "kind": "fossil",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Inoceramus",
+   "https://en.wikipedia.org/wiki/Austin_Chalk"
+  ],
+  "leave": false
+ },
+ "ammonite": {
+  "name": "Ammonite",
+  "about": "It looks like a snail, but the animal inside was closer to a squid. It lived only in the last, widest part of the coil and used the sealed rooms behind it to float.",
+  "age": "about 90 million years",
+  "kind": "fossil",
+  "sources": [
+   "https://northtexasfossils.com/arcadiapark.htm",
+   "https://en.wikipedia.org/wiki/Ammonoidea"
+  ],
+  "leave": false
+ },
+ "oysters": {
+  "name": "Little oysters",
+  "about": "The sea floor here was soft mud, so baby oysters grabbed onto anything hard, often a giant clam. Then they grew on top of one another, crinkling to fit.",
+  "age": "about 86 million years",
+  "kind": "fossil",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Pseudoperna_congesta",
+   "https://en.wikipedia.org/wiki/Austin_Chalk"
+  ],
+  "leave": false
+ },
+ "urchin": {
+  "name": "Heart urchin",
+  "about": "A sea urchin that lived buried in the sea floor. The five-petal star on its back is where hundreds of tiny soft tubes came out so it could breathe.",
+  "age": "about 86 to 100 million years",
+  "kind": "fossil",
+  "sources": [
+   "https://cretaceousatlas.org/?p=6373",
+   "https://www.gutenberg.org/files/56315/56315-h/56315-h.htm",
+   "https://wifi.nhm.ac.uk/our-science/data/echinoid-directory/morphology/hearts/intro.html"
+  ],
+  "leave": false
+ },
+ "mosasaur_jaw": {
+  "name": "Mosasaur jaw",
+  "about": "Part of the jaw of a mosasaur, a sea lizard related to today's monitor lizards and snakes. The empty socket is not damage: old teeth fell out all its life, and new ones pushed up from below.",
+  "age": "about 80 to 90 million years",
+  "kind": "fossil",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Mosasaur",
+   "https://localprofile.com/arts-culture/a-glimpse-at-dallas-fort-worth-millions-of-years-ago-8061479"
+  ],
+  "leave": false
+ },
+ "coprolite": {
+  "name": "Spiral coprolite",
+  "about": "Yes, it is poop, and yes, it is stone now. Sharks have a gut shaped like a spiral staircase, so it comes out twisted, sometimes with fish scales still inside.",
+  "age": "about 85 to 90 million years",
+  "kind": "fossil",
+  "sources": [
+   "https://pmc.ncbi.nlm.nih.gov/articles/PMC8041832"
+  ],
+  "leave": false
+ },
+ "pyrite": {
+  "name": "Pyrite nodule",
+  "about": "Fool's gold, grown in black sea mud where there was no air. The square faces were not cut by anyone: iron and sulfur simply stack up as cubes.",
+  "age": "about 90 million years",
+  "kind": "fossil",
+  "sources": [
+   "https://www.gutenberg.org/files/56315/56315-h/56315-h.htm",
+   "https://en.wikipedia.org/wiki/Pyrite"
+  ],
+  "leave": false
+ },
+ "petwood": {
+  "name": "Petrified wood",
+  "about": "Water full of dissolved stone soaked into a buried log and turned it to rock, so slowly that the grain and rings are still there. It feels like wood to your eyes and like a brick in your hand.",
+  "age": "about 95 million years",
+  "kind": "fossil",
+  "sources": [
+   "https://northtexasfossils.com/woodbine.htm",
+   "https://www.gutenberg.org/files/56315/56315-h/56315-h.htm"
+  ],
+  "leave": false
+ },
+ "mammoth_tooth": {
+  "name": "Columbian mammoth tooth",
+  "about": "One tooth, as long as a shoe, for grinding grass all day. The wavy lines are hard enamel standing up between softer layers, so the tooth stayed rough as it wore down.",
+  "age": "Ice Age, more than about 11,000 years",
+  "kind": "iceage",
+  "sources": [
+   "https://www.nps.gov/articles/000/columbian-mammoth.htm",
+   "https://dallasnews.com/business/dfw-airport/2018/11/14/routine-creek-inspection-leads-ice-age-find-dfw-airport"
+  ],
+  "leave": false
+ },
+ "bison_tooth": {
+  "name": "Bison tooth",
+  "about": "A tall tooth that kept sliding up out of the jaw as gritty grass wore the top away. The half-moon shapes on the chewing end mark it as a grazer's tooth.",
+  "age": "Ice Age, about 10,000 to 60,000 years",
+  "kind": "iceage",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Bison_antiquus",
+   "https://dallasnews.com/business/dfw-airport/2018/11/14/routine-creek-inspection-leads-ice-age-find-dfw-airport",
+   "https://en.wikipedia.org/wiki/Hypsodont"
+  ],
+  "leave": false
+ },
+ "blue_bottle": {
+  "name": "Blue medicine bottle",
+  "about": "A pinch of cobalt melted into the glass made this blue. For about fifty years blue was a favourite for strong medicines and poisons, so the colour itself was a warning.",
+  "age": "about 100 to 150 years",
+  "kind": "lost",
+  "sources": [
+   "https://sha.org/bottle/colors.htm",
+   "https://media.alexandriava.gov/docs-archives/historic/info/attic/2007/attic20071011poisonbottle.pdf"
+  ],
+  "leave": false
+ },
+ "marble": {
+  "name": "Swirl marble",
+  "about": "Somebody twisted hot threads of coloured glass into a rod, then snipped it off one marble at a time. The rough spot is where the scissors cut, and it means this one was made by hand.",
+  "age": "about 100 to 170 years",
+  "kind": "lost",
+  "sources": [
+   "https://apps.jefpat.maryland.gov/diagnostic/SmallFinds/Marbles.aspx"
+  ],
+  "leave": false
+ },
+ "spike": {
+  "name": "Railroad spike",
+  "about": "The first train rolled into Dallas in July 1872, and spikes like this held the rails down. The lopsided head is on purpose: the long side hooks over the edge of the rail.",
+  "age": "about 100 years",
+  "kind": "lost",
+  "sources": [
+   "https://historictrains.org/news/july-16-2022-marks-the-150th-anniversary-of-the-first-train-arriving-in-dallas",
+   "https://en.wikipedia.org/wiki/Rail_fastening_system"
+  ],
+  "leave": false
+ },
+ "horseshoe": {
+  "name": "Horseshoe",
+  "about": "Worn thin at the toe, where the horse pushed off with every step. One bent nail is still hanging on.",
+  "age": "about 100 years",
+  "kind": "lost",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Horseshoe"
+  ],
+  "leave": false
+ },
+ "dino_toy": {
+  "name": "Plastic long-neck",
+  "about": "The newest dinosaur in the creek, lost by somebody small. Real long-necks did walk near here: their footprints are in the Paluxy River at Glen Rose.",
+  "age": "about 40 years",
+  "kind": "lost",
+  "sources": [
+   "https://texashighways.com/state-symbols/texas-state-dinosaur-paluxysaurus-jonesi/",
+   "https://localprofile.com/arts-culture/a-glimpse-at-dallas-fort-worth-millions-of-years-ago-8061479"
+  ],
+  "leave": false
+ },
+ "turtle_shell": {
+  "name": "Red-eared slider shell",
+  "about": "The turtle could never crawl out of this: the shell is its own ribs and backbone, grown together. The dark plates on top are made of the same stuff as your fingernails, and they do not line up with the bones below, which makes it stronger.",
+  "age": "a few years",
+  "kind": "living",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Turtle_shell",
+   "https://en.wikipedia.org/wiki/Red-eared_slider"
+  ],
+  "leave": false
+ },
+ "antler": {
+  "name": "White-tail antler",
+  "about": "Not a horn: solid bone, and a buck grows a new pair every year. He drops the old ones in late winter, and mice gnaw them for the minerals.",
+  "age": "last winter",
+  "kind": "living",
+  "sources": [
+   "https://tpwd.texas.gov/publications/nonpwdpubs/introducing_mammals/white_tailed_deer/"
+  ],
+  "leave": false
+ },
+ "feather": {
+  "name": "Great blue heron feather",
+  "about": "A flight feather from a bird whose wings reach wider than most people are tall. Look, then leave it: a law from 1918 protects herons, even the feathers they drop.",
+  "age": "this autumn",
+  "kind": "living",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Great_blue_heron",
+   "https://www.fws.gov/lab/featheratlas/feathers-law.html",
+   "https://en.wikipedia.org/wiki/Migratory_Bird_Treaty_Act_of_1918"
+  ],
+  "leave": true
+ },
+ "acorn": {
+  "name": "Bur oak acorn",
+  "about": "The biggest acorn of any native oak, wearing a shaggy cap. Its Latin name, macrocarpa, just means large fruit.",
+  "age": "this autumn",
+  "kind": "living",
+  "sources": [
+   "https://fwbg.org/2018/05/10/what-is-this-thing-bur-oak-acorn-cap/"
+  ],
+  "leave": false
+ },
+ "libonectes": {
+  "name": "Libonectes",
+  "about": "A sea reptile with a neck about 5 metres long, more than 60 bones of it, and teeth that closed like a fish trap. In the 1930s a farmer found one near Cedar Hill, and it is still the one all others are compared to. Leave this in the wall: scientists need to see how every bone lies before they lift it.",
+  "age": "about 93 million years",
+  "kind": "fossil",
+  "sources": [
+   "https://www.sachspal.de/libonectes/",
+   "https://en.wikipedia.org/wiki/Libonectes",
+   "https://www.smu.edu/news/archives/2021/research/c--ct-scan-of-an-ancient-reptile-skull-reveals-little-evolutionary-change"
+  ],
+  "leave": true
+ }
+}

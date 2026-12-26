@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#14160f"><title>Low Water</title><style>/*FONTS*/
+:root{--paper:#f1e8d2;--ink:#2c2417;--gold:#e8c07a;--moss:#5d6b38;--clay:#9a5a34}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#14160f;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;font-family:Ale,Georgia,serif;color:var(--paper)}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+.sc{font-family:AleSC,Ale,Georgia,serif;letter-spacing:.04em}
+#load{position:fixed;left:50%;bottom:22%;width:min(46vw,220px);transform:translateX(-50%);height:2px;background:#ffffff1c;border-radius:2px;overflow:hidden}#bar{height:100%;width:0;background:var(--gold);transition:width .25s}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:17vh;text-align:center;transition:opacity 1.4s;text-shadow:0 1px 18px #0009,0 0 2px #0006}
+#title h1{font:500 clamp(58px,17vw,120px)/.92 Ale,Georgia,serif;margin:0;letter-spacing:-.015em}#title p{margin:14px 0 0;font-size:clamp(17px,4.6vw,22px)}
+#go{position:absolute;bottom:15vh}#note{position:fixed;left:16px;right:16px;bottom:calc(10px + env(safe-area-inset-bottom));font:13px/1.3 sans-serif;color:#f1e8d2;text-align:left;overflow-wrap:anywhere;max-height:12vh;overflow:hidden;user-select:text}
+button{font:500 18px Ale,Georgia,serif;color:var(--ink);background:var(--paper);border:0;border-radius:999px;padding:13px 26px;cursor:pointer;touch-action:manipulation;box-shadow:0 3px 18px #0005}button:active{transform:scale(.97)}button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}button.q{background:#1b1c13b8;color:var(--paper);box-shadow:inset 0 0 0 1px #f1e8d244}
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1s}#hud>*{pointer-events:auto}
+.ic{position:absolute;width:54px;height:54px;padding:0;border-radius:50%;display:grid;place-items:center;background:#15170f7a;color:var(--paper);box-shadow:none}.ic svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.ic.on{background:var(--paper);color:var(--ink)}
+#tinb{top:calc(14px + env(safe-area-inset-top));right:14px}#tinb b{position:absolute;right:-3px;top:-3px;min-width:21px;height:21px;border-radius:11px;background:var(--gold);color:var(--ink);font:500 14px/21px Ale,serif;padding:0 5px}
+#kn{right:18px;bottom:calc(28px + env(safe-area-inset-bottom));width:62px;height:62px}
+#stick{position:fixed;left:0;top:0;width:96px;height:96px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #f1e8d255;opacity:0;pointer-events:none;transition:opacity .2s}#knob{position:absolute;left:30px;top:30px;width:36px;height:36px;border-radius:50%;background:#f1e8d288}
+#place{position:fixed;left:0;right:0;top:13vh;text-align:center;font-size:clamp(26px,7.4vw,40px);opacity:0;transition:opacity 1.2s;pointer-events:none;text-shadow:0 1px 14px #000a}
+#say{position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(84vw,460px);text-align:center;font-size:19px;line-height:1.32;opacity:0;transition:opacity .5s;pointer-events:none;text-shadow:0 1px 10px #000c,0 0 2px #000a;text-wrap:balance}
+#card{position:fixed;left:0;right:0;bottom:0;padding:20px max(24px,calc(50vw - 260px)) calc(26px + env(safe-area-inset-bottom));opacity:0;pointer-events:none;transition:opacity .6s}#card.on{opacity:1}#card.on button{pointer-events:auto}
+#card h2{font:500 clamp(30px,8.2vw,42px)/1.02 Ale,serif;margin:0 0 8px;text-wrap:balance}#card p{margin:0 0 9px;font-size:18.5px;line-height:1.36}#card .m{color:var(--gold);font-size:17px;margin-bottom:18px}#card .b{display:flex;gap:12px;flex-wrap:wrap}
+#card.wall{background:linear-gradient(#0000,#14160fd9 34%);padding-top:80px}#rub{position:fixed;left:0;right:0;bottom:14vh;text-align:center;font-size:21px;opacity:0;transition:opacity .5s;pointer-events:none;text-shadow:0 1px 10px #000a}
+#tin{position:fixed;inset:0;background:#191a11fb;overflow:auto;touch-action:pan-y;padding:calc(22px + env(safe-area-inset-top)) max(18px,calc(50vw - 420px)) 40px;display:none}#tin.on{display:block}
+#tin header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#tin h2{font:500 34px Ale,serif;margin:0}#tin h3{font:500 20px Ale,serif;color:var(--gold);margin:22px 0 10px}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.cell{aspect-ratio:1;border-radius:9px;background:#25271a center/84% no-repeat;border:0;padding:0;box-shadow:inset 0 1px 7px #0009;position:relative;color:#f1e8d23a;font-size:15px}.cell.got{background-color:#37341f}.set{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}.set button{font-size:16px;padding:11px 18px}
+@media(orientation:landscape){#title{padding-top:10vh}#go{bottom:10vh}#card{left:52vw;right:0;padding:0 5vw 6vh 0;bottom:0}#rub{bottom:7vh}#say{bottom:42px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><canvas id="c" tabindex="0" aria-label="The creek"></canvas>
+<div id="stick"><div id="knob"></div></div><div id="place"></div><div id="say" role="status"></div><div id="rub">Rub the mud off</div>
+<div id="hud"><button class="ic" id="tinb" aria-label="Open the tin"><svg viewBox="0 0 24 24"><path d="M3 9h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 9l2-4h14l2 4M9 13h6"/></svg><b></b></button><button class="ic" id="kn" aria-label="Kneel down"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></button></div>
+<section id="card" aria-live="polite"><h2></h2><p></p><p class="m sc"></p><div class="b"><button id="keep"></button><button id="back" class="q"></button></div></section>
+<section id="tin"><header><h2>The tin</h2><button id="tinx" class="q">Back to the creek</button></header><div id="tinc"></div><div class="set"><button class="q" id="snd">Sound: on</button><button class="q" id="gfx">Picture: automatic</button><button class="q" id="home">Walk back to the bridge</button></div></section>
+<div id="title" style="opacity:0"><h1>Low Water</h1><p>Chalk Branch, North Texas. Late October.</p><button id="go">Start walking</button></div>
+<div id="load"><div id="bar"></div></div>
+<script type="application/json" id="packindex">/*INDEX*/</script>
+<!--PACK-->
+<script>/*NATURE*/</script>
+<script>/*CODE*/</script></body></html>
+<!-- Lettering: Alegreya, Copyright 2011 The Alegreya Project Authors, SIL Open Font License 1.1. Mesh unpacking: meshoptimizer, Copyright Arseny Kapoulkine, MIT licence. -->

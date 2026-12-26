@@ -1,0 +1,683 @@
+{
+ "pieces": {
+  "ptychodus": {
+   "files": {
+    "lod0": "ptychodus_lod0.npz",
+    "lod1": "ptychodus_lod1.npz",
+    "albedo": "ptychodus.png",
+    "normal_ao_rough": "ptychodus_n.png"
+   },
+   "size": [
+    0.0352,
+    0.0281,
+    0.0212
+   ],
+   "tris": [
+    5966,
+    380
+   ],
+   "verts": [
+    3056,
+    208
+   ],
+   "dense_tris": 415612
+  },
+  "squalicorax": {
+   "files": {
+    "lod0": "squalicorax_lod0.npz",
+    "lod1": "squalicorax_lod1.npz",
+    "albedo": "squalicorax.png",
+    "normal_ao_rough": "squalicorax_n.png"
+   },
+   "size": [
+    0.0208,
+    0.0183,
+    0.0054
+   ],
+   "tris": [
+    4596,
+    380
+   ],
+   "verts": [
+    2541,
+    239
+   ],
+   "dense_tris": 266184
+  },
+  "cretoxyrhina": {
+   "files": {
+    "lod0": "cretoxyrhina_lod0.npz",
+    "lod1": "cretoxyrhina_lod1.npz",
+    "albedo": "cretoxyrhina.png",
+    "normal_ao_rough": "cretoxyrhina_n.png"
+   },
+   "size": [
+    0.0339,
+    0.0454,
+    0.0097
+   ],
+   "tris": [
+    4980,
+    380
+   ],
+   "verts": [
+    2727,
+    246
+   ],
+   "dense_tris": 208712
+  },
+  "xiphactinus": {
+   "files": {
+    "lod0": "xiphactinus_lod0.npz",
+    "lod1": "xiphactinus_lod1.npz",
+    "albedo": "xiphactinus.png",
+    "normal_ao_rough": "xiphactinus_n.png"
+   },
+   "size": [
+    0.0466,
+    0.0427,
+    0.0444
+   ],
+   "tris": [
+    6780,
+    380
+   ],
+   "verts": [
+    3669,
+    253
+   ],
+   "dense_tris": 706558
+  },
+  "inoceramus": {
+   "files": {
+    "lod0": "inoceramus_lod0.npz",
+    "lod1": "inoceramus_lod1.npz",
+    "albedo": "inoceramus.png",
+    "normal_ao_rough": "inoceramus_n.png"
+   },
+   "size": [
+    0.1605,
+    0.1487,
+    0.0496
+   ],
+   "tris": [
+    6310,
+    374
+   ],
+   "verts": [
+    3429,
+    288
+   ],
+   "dense_tris": 344388
+  },
+  "ammonite": {
+   "files": {
+    "lod0": "ammonite_lod0.npz",
+    "lod1": "ammonite_lod1.npz",
+    "albedo": "ammonite.png",
+    "normal_ao_rough": "ammonite_n.png"
+   },
+   "size": [
+    0.1094,
+    0.1197,
+    0.044
+   ],
+   "tris": [
+    6970,
+    380
+   ],
+   "verts": [
+    3660,
+    218
+   ],
+   "dense_tris": 611632
+  },
+  "oysters": {
+   "files": {
+    "lod0": "oysters_lod0.npz",
+    "lod1": "oysters_lod1.npz",
+    "albedo": "oysters.png",
+    "normal_ao_rough": "oysters_n.png"
+   },
+   "size": [
+    0.0702,
+    0.0567,
+    0.0292
+   ],
+   "tris": [
+    6907,
+    377
+   ],
+   "verts": [
+    3770,
+    265
+   ],
+   "dense_tris": 400216
+  },
+  "urchin": {
+   "files": {
+    "lod0": "urchin_lod0.npz",
+    "lod1": "urchin_lod1.npz",
+    "albedo": "urchin.png",
+    "normal_ao_rough": "urchin_n.png"
+   },
+   "size": [
+    0.0369,
+    0.0361,
+    0.0243
+   ],
+   "tris": [
+    6180,
+    380
+   ],
+   "verts": [
+    3256,
+    224
+   ],
+   "dense_tris": 385516
+  },
+  "mosasaur_jaw": {
+   "files": {
+    "lod0": "mosasaur_jaw_lod0.npz",
+    "lod1": "mosasaur_jaw_lod1.npz",
+    "albedo": "mosasaur_jaw.png",
+    "normal_ao_rough": "mosasaur_jaw_n.png"
+   },
+   "size": [
+    0.1459,
+    0.084,
+    0.0297
+   ],
+   "tris": [
+    6971,
+    378
+   ],
+   "verts": [
+    3815,
+    273
+   ],
+   "dense_tris": 254212
+  },
+  "coprolite": {
+   "files": {
+    "lod0": "coprolite_lod0.npz",
+    "lod1": "coprolite_lod1.npz",
+    "albedo": "coprolite.png",
+    "normal_ao_rough": "coprolite_n.png"
+   },
+   "size": [
+    0.0488,
+    0.0249,
+    0.0222
+   ],
+   "tris": [
+    4491,
+    380
+   ],
+   "verts": [
+    2469,
+    261
+   ],
+   "dense_tris": 253412
+  },
+  "pyrite": {
+   "files": {
+    "lod0": "pyrite_lod0.npz",
+    "lod1": "pyrite_lod1.npz",
+    "albedo": "pyrite.png",
+    "normal_ao_rough": "pyrite_n.png"
+   },
+   "size": [
+    0.0468,
+    0.0397,
+    0.0424
+   ],
+   "tris": [
+    6470,
+    378
+   ],
+   "verts": [
+    3511,
+    246
+   ],
+   "dense_tris": 458060,
+   "metal_hint": 0.35
+  },
+  "petwood": {
+   "files": {
+    "lod0": "petwood_lod0.npz",
+    "lod1": "petwood_lod1.npz",
+    "albedo": "petwood.png",
+    "normal_ao_rough": "petwood_n.png"
+   },
+   "size": [
+    0.1352,
+    0.0556,
+    0.0398
+   ],
+   "tris": [
+    5063,
+    372
+   ],
+   "verts": [
+    2954,
+    328
+   ],
+   "dense_tris": 344860
+  },
+  "mammoth_tooth": {
+   "files": {
+    "lod0": "mammoth_tooth_lod0.npz",
+    "lod1": "mammoth_tooth_lod1.npz",
+    "albedo": "mammoth_tooth.png",
+    "normal_ao_rough": "mammoth_tooth_n.png"
+   },
+   "size": [
+    0.2025,
+    0.0877,
+    0.1068
+   ],
+   "tris": [
+    6998,
+    380
+   ],
+   "verts": [
+    3705,
+    233
+   ],
+   "dense_tris": 519160
+  },
+  "bison_tooth": {
+   "files": {
+    "lod0": "bison_tooth_lod0.npz",
+    "lod1": "bison_tooth_lod1.npz",
+    "albedo": "bison_tooth.png",
+    "normal_ao_rough": "bison_tooth_n.png"
+   },
+   "size": [
+    0.0353,
+    0.062,
+    0.0303
+   ],
+   "tris": [
+    5975,
+    378
+   ],
+   "verts": [
+    3304,
+    269
+   ],
+   "dense_tris": 437440
+  },
+  "blue_bottle": {
+   "files": {
+    "lod0": "blue_bottle_lod0.npz",
+    "lod1": "blue_bottle_lod1.npz",
+    "albedo": "blue_bottle.png",
+    "normal_ao_rough": "blue_bottle_n.png"
+   },
+   "size": [
+    0.0394,
+    0.1102,
+    0.039
+   ],
+   "tris": [
+    4180,
+    380
+   ],
+   "verts": [
+    2263,
+    238
+   ],
+   "dense_tris": 325516,
+   "glass": true,
+   "glass_tint": "#1f4fb8",
+   "silt_top_y": -0.0235,
+   "glass_note": "solid outside skin only (no inner wall). For see-through: draw with transmission or alpha about 0.8 above silt_top_y; the silt line is already in the colour picture."
+  },
+  "marble": {
+   "files": {
+    "lod0": "marble_lod0.npz",
+    "lod1": "marble_lod1.npz",
+    "albedo": "marble.png",
+    "normal_ao_rough": "marble_n.png"
+   },
+   "size": [
+    0.016,
+    0.016,
+    0.016
+   ],
+   "tris": [
+    2998,
+    380
+   ],
+   "verts": [
+    1576,
+    224
+   ],
+   "dense_tris": 265264
+  },
+  "spike": {
+   "files": {
+    "lod0": "spike_lod0.npz",
+    "lod1": "spike_lod1.npz",
+    "albedo": "spike.png",
+    "normal_ao_rough": "spike_n.png"
+   },
+   "size": [
+    0.0322,
+    0.1448,
+    0.0254
+   ],
+   "tris": [
+    4096,
+    378
+   ],
+   "verts": [
+    2390,
+    287
+   ],
+   "dense_tris": 166636
+  },
+  "horseshoe": {
+   "files": {
+    "lod0": "horseshoe_lod0.npz",
+    "lod1": "horseshoe_lod1.npz",
+    "albedo": "horseshoe.png",
+    "normal_ao_rough": "horseshoe_n.png"
+   },
+   "size": [
+    0.1171,
+    0.1211,
+    0.0161
+   ],
+   "tris": [
+    6426,
+    376
+   ],
+   "verts": [
+    3610,
+    262
+   ],
+   "dense_tris": 301016
+  },
+  "dino_toy": {
+   "files": {
+    "lod0": "dino_toy_lod0.npz",
+    "lod1": "dino_toy_lod1.npz",
+    "albedo": "dino_toy.png",
+    "normal_ao_rough": "dino_toy_n.png"
+   },
+   "size": [
+    0.0717,
+    0.0524,
+    0.0169
+   ],
+   "tris": [
+    6498,
+    380
+   ],
+   "verts": [
+    3626,
+    267
+   ],
+   "dense_tris": 243248
+  },
+  "turtle_shell": {
+   "files": {
+    "lod0": "turtle_shell_lod0.npz",
+    "lod1": "turtle_shell_lod1.npz",
+    "albedo": "turtle_shell.png",
+    "normal_ao_rough": "turtle_shell_n.png"
+   },
+   "size": [
+    0.1469,
+    0.1838,
+    0.0538
+   ],
+   "tris": [
+    6967,
+    377
+   ],
+   "verts": [
+    3683,
+    217
+   ],
+   "dense_tris": 526772
+  },
+  "antler": {
+   "files": {
+    "lod0": "antler_lod0.npz",
+    "lod1": "antler_lod1.npz",
+    "albedo": "antler.png",
+    "normal_ao_rough": "antler_n.png"
+   },
+   "size": [
+    0.3054,
+    0.175,
+    0.0454
+   ],
+   "tris": [
+    6468,
+    378
+   ],
+   "verts": [
+    3793,
+    336
+   ],
+   "dense_tris": 146164
+  },
+  "feather": {
+   "files": {
+    "lod0": "feather_lod0.npz",
+    "lod1": "feather_lod1.npz",
+    "albedo": "feather.png",
+    "normal_ao_rough": "feather_n.png"
+   },
+   "size": [
+    0.05040000006556511,
+    0.2800000011920929,
+    0.015799999237060547
+   ],
+   "tris": [
+    1344,
+    192
+   ],
+   "verts": [
+    822,
+    152
+   ],
+   "cutout": true,
+   "leave": true,
+   "note": "the colour picture has an ALPHA channel: cut out at 0.5 (alpha test). Front and back sheets are both in the mesh, so draw single sided."
+  },
+  "acorn": {
+   "files": {
+    "lod0": "acorn_lod0.npz",
+    "lod1": "acorn_lod1.npz",
+    "albedo": "acorn.png",
+    "normal_ao_rough": "acorn_n.png"
+   },
+   "size": [
+    0.0469,
+    0.0445,
+    0.0465
+   ],
+   "tris": [
+    6976,
+    338
+   ],
+   "verts": [
+    3539,
+    188
+   ],
+   "dense_tris": 913464
+  },
+  "libonectes": {
+   "files": {
+    "chunk1_lod0": {
+     "file": "libonectes_1_lod0.npz",
+     "tris": 26136,
+     "verts": 14000,
+     "min": [
+      -3.7130000591278076,
+      -0.6420000195503235,
+      -0.010999999940395355
+     ],
+     "max": [
+      -1.7380000352859497,
+      0.628000020980835,
+      0.0689999982714653
+     ]
+    },
+    "chunk2_lod0": {
+     "file": "libonectes_2_lod0.npz",
+     "tris": 16729,
+     "verts": 9113,
+     "min": [
+      -1.7760000228881836,
+      -0.718999981880188,
+      -0.010999999940395355
+     ],
+     "max": [
+      0.8109999895095825,
+      0.9700000286102295,
+      0.0989999994635582
+     ]
+    },
+    "chunk3_lod0": {
+     "file": "libonectes_3_lod0.npz",
+     "tris": 25530,
+     "verts": 13815,
+     "min": [
+      0.7400000095367432,
+      -1.3839999437332153,
+      -0.009999999776482582
+     ],
+     "max": [
+      3.687000036239624,
+      0.8849999904632568,
+      0.15299999713897705
+     ]
+    },
+    "chunk1_lod1": {
+     "file": "libonectes_1_lod1.npz",
+     "tris": 5188,
+     "verts": 3003,
+     "min": [
+      -3.7130000591278076,
+      -0.6420000195503235,
+      -0.010999999940395355
+     ],
+     "max": [
+      -1.7380000352859497,
+      0.6269999742507935,
+      0.06800000369548798
+     ]
+    },
+    "chunk2_lod1": {
+     "file": "libonectes_2_lod1.npz",
+     "tris": 2870,
+     "verts": 1747,
+     "min": [
+      -1.774999976158142,
+      -0.7120000123977661,
+      -0.010999999940395355
+     ],
+     "max": [
+      0.8100000023841858,
+      0.9700000286102295,
+      0.09700000286102295
+     ]
+    },
+    "chunk3_lod1": {
+     "file": "libonectes_3_lod1.npz",
+     "tris": 5594,
+     "verts": 3332,
+     "min": [
+      0.7419999837875366,
+      -1.3839999437332153,
+      -0.009999999776482582
+     ],
+     "max": [
+      3.687000036239624,
+      0.8830000162124634,
+      0.15299999713897705
+     ]
+    },
+    "chunk1_lod2": {
+     "file": "libonectes_1_lod2.npz",
+     "tris": 1036,
+     "verts": 706,
+     "min": [
+      -3.7119998931884766,
+      -0.6420000195503235,
+      -0.010999999940395355
+     ],
+     "max": [
+      -1.7430000305175781,
+      0.625,
+      0.06700000166893005
+     ]
+    },
+    "chunk2_lod2": {
+     "file": "libonectes_2_lod2.npz",
+     "tris": 581,
+     "verts": 415,
+     "min": [
+      -1.75,
+      -0.7129999995231628,
+      -0.009999999776482582
+     ],
+     "max": [
+      0.7630000114440918,
+      0.9660000205039978,
+      0.0989999994635582
+     ]
+    },
+    "chunk3_lod2": {
+     "file": "libonectes_3_lod2.npz",
+     "tris": 1153,
+     "verts": 891,
+     "min": [
+      0.7440000176429749,
+      -1.3739999532699585,
+      -0.009999999776482582
+     ],
+     "max": [
+      3.684999942779541,
+      0.8830000162124634,
+      0.1459999978542328
+     ]
+    }
+   },
+   "albedo": "libonectes.png",
+   "normal_ao_rough": "libonectes_n.png",
+   "size": [
+    7.400000095367432,
+    2.3540000915527344,
+    0.164000004529953
+   ],
+   "tris": [
+    68395,
+    13652,
+    2770
+   ],
+   "dense_tris": 5863716,
+   "skull_centre": [
+    -3.46,
+    0.27,
+    0.05
+   ],
+   "leave": true,
+   "note": "relief in the XY plane, +Z toward the viewer, all chunks share one origin; the shale face belongs at z=0, bones run back to about z=-0.018 and are open behind, so give the wall real thickness there. Neck about 5.2 m."
+  }
+ },
+ "about": {
+  "units": "metres; each find is centred on its middle, best face +Z; libonectes is a wall relief, see its note",
+  "textures": "<id>.png = colour (sRGB). <id>_n.png = R,G tangent normal (+X right, +Y UP the picture), B ambient occlusion, A roughness. Load _n as plain data: no colour conversion, premultiplyAlpha none, flipY false.",
+  "normals": "baked for the three.js derivative tangent frame. With uv v pointing DOWN and flipY=false flip the green: normalScale.y = -1 (gen/finds/view.py shows it).",
+  "lods": "all levels of a piece share its pictures",
+  "seam": "sizes are real; the game scales the view"
+ }
+}

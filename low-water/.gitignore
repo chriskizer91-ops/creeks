@@ -1,0 +1,5 @@
+dist/
+shots/
+refs
+node/node_modules/
+__pycache__/
