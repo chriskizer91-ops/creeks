@@ -250,6 +250,7 @@ vec3 eats(vec4 ta, vec4 tb, vec4 mb, vec4 gb, vec4 ha, vec2 e){
   float hold = clamp(ROOTB[c]/0.9,0.,1.)*tb.a*clamp(ROOTD[c]*tb.a/face,0.,1.);
   float tc = BANKTAU[so]*(1.+4.*hold), ex = min(max(tau-tc,0.)/tc, 12.);
   float soil = clamp(1.-gb.r/face, 0., 1.);                                       // a face of loose gravel is moved by "rolls" instead
+  soil *= smoothstep(0.25, 0.7, face/ha.a);                                       // a bump on the bed is not a bank: it must stand tall against the water
   float v = u_bankK*ERODE[so]*ex*(1.-0.9*hold)*soil*u_fac*u_dt*min(face,ha.a)/u_dx;
   v = min(v, 0.2*min(face, max(tb.r-tb.g,0.)));
   float mud = min(v, 0.25*gb.g); return vec3(v, mud, min(v-mud, 0.25*gb.r));

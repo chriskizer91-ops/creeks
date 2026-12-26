@@ -1,0 +1,103 @@
+/* Does the creek behave like a creek? Runs the real engine on the stream table's reaches (tools/flume.js) and checks what it does
+   against what real creeks do. Each check says in words what it expects.
+
+     node tools/creek-test.js              everything (about 3 minutes on 4 cores without a graphics card)
+     node tools/creek-test.js bends step   only these groups: balance bends step bare roots stones tools
+
+   Groups run side by side, two at a time. Exit code 1 if anything fails. */
+'use strict';
+const F = require('./flume.js');
+const results = [];
+const check = (group, name, ok, detail) => { results.push({ group, name, ok }); console.log((ok ? 'PASS ' : 'FAIL ') + group + ': ' + name + (detail ? '   (' + detail + ')' : '')); };
+const f1 = (v) => (+v).toFixed(1), f2 = (v) => (+v).toFixed(2), mean = (a, k) => a.reduce((s, x) => s + x[k], 0) / Math.max(1, a.length);
+async function run(o, years, fn) {
+  const f = await F.open(Object.assign({ dx: 2 }, o));
+  try { for (let y = 0; y < years; y++) await f.year(); const m = await f.measure(), b = await f.bends(); if (fn) await fn(f, m, b); return { m, b, errors: f.errors.slice() }; } finally { await f.close(); }
+}
+/** Nothing impossible in the numbers: checked in every run. */
+const sane = (g, r) => check(g, 'numbers stay sane', r.m.bad === 0 && r.m.neg === 0 && r.m.vmax < 6 && !r.errors.length, 'fastest water ' + f1(r.m.vmax) + ' m/s, bad cells ' + r.m.bad + ', layer errors ' + r.m.neg + (r.errors.length ? ', ' + r.errors[0] : ''));
+
+const GROUPS = {
+  /** Ground is never made or lost inside the engine: close both ends and everything cut must be lying or floating somewhere.
+   *  (The wall at the bottom slumps too; that is left out of "moved".) */
+  async balance() {
+    const f = await F.open({ setup: 'bends', dx: 2, phys: { feed: 0, srcMud: 0 } });
+    try {
+      const r = await f.eval(() => {
+        const { sim, w } = F, n = w.nx * w.ny, a = w.dx * w.dx, fac = sim.phys.fac;
+        const T = F.T0.slice(); for (let i = 0; i < w.nx; i++) for (let j = w.ny - 4; j < w.ny; j++) T[(j * w.nx + i) * 4] += 3;       // a wall across the bottom
+        sim.restore(T, null, null);
+        const tot = () => { const t = sim.readTerrain(), W = sim.readWater(); let s = 0; for (let i = 0; i < n; i++) s += (t[i * 4] - T[i * 4]) + W[i * 4 + 1] * fac; return s * a; };
+        const src = w.meta.sources.main; sim.setSources([{ x0: src.x0, x1: src.x1, y0: src.y0, y1: src.y1, rate: 24 / ((src.x1 - src.x0) * (src.y1 - src.y0)) }]); sim.setDtFromFlow(24);
+        sim.step(900); const net = tot(), t = sim.readTerrain(); let moved = 0; for (let i = 0; i < (w.ny - 14) * w.nx; i++) moved += Math.abs(t[i * 4] - T[i * 4]); return { net, moved: moved * a, wall: 1 };
+      });
+      check('balance', 'soil is neither made nor lost', Math.abs(r.net) < 0.005 * r.moved && r.moved > 30, 'moved ' + f1(r.moved) + ' m3, books out by ' + f2(r.net) + ' m3');
+    } finally { await f.close(); }
+  },
+  /** A healthy winding creek: cuts outside, builds inside, moves sideways, keeps its width and its bed. The same reach without bend currents does not. */
+  async bends() {
+    const [r, still] = await Promise.all([run({ setup: 'bends' }, 5), run({ setup: 'bends', phys: { bend: 0, bankBend: 0 } }, 5)]), b = r.b, m = r.m; sane('bends', r);
+    check('bends', 'gravel bars grow on the inside of the bends', b.every((x) => x.inside > 0.1), 'inside half of the bed: ' + b.map((x) => (x.inside >= 0 ? '+' : '') + f2(x.inside)).join(', ') + ' m');
+    check('bends', 'the bed is deeper on the outside than on the inside at every bend', b.every((x) => x.inside - x.outside > 0.2), 'difference ' + b.map((x) => f2(x.inside - x.outside)).join(', ') + ' m');
+    check('bends', 'bend currents are what does it: without them the difference mostly goes', mean(still.b, 'inside') - mean(still.b, 'outside') < 0.5 * (mean(b, 'inside') - mean(b, 'outside')), 'with ' + f2(mean(b, 'inside') - mean(b, 'outside')) + ' m, without ' + f2(mean(still.b, 'inside') - mean(still.b, 'outside')) + ' m');
+    check('bends', 'outside banks wear back', mean(b, 'retreat') > 0.5, 'mean ' + f1(mean(b, 'retreat')) + ' m');
+    check('bends', 'the creek gives land back as well as taking it', m.given > 0.25 * m.taken, 'took ' + f1(m.taken) + ' m2, gave ' + f1(m.given) + ' m2');
+    check('bends', 'it keeps its width', Math.abs(m.width / m.width0 - 1) < 0.2, f1(m.width0) + ' to ' + f1(m.width) + ' m');
+    check('bends', 'no sawtooth noise from cell to cell', m.saw < 0.12, 'share of cells ' + f2(m.saw));
+  },
+  /** A step in the bed eats its way upstream and what it digs out settles below it. */
+  async step() {
+    const reach = []; const r = await run({ setup: 'step' }, 0, async (f) => { for (let y = 1; y <= 4; y++) { await f.year(); reach.push(await f.eval(() => {
+      const { sim, w, run } = F, T = sim.readTerrain(), dy = []; for (let j = 0; j < w.ny; j++) { const c = run.setup.line((j + 0.5) * w.dx); let s = 0, n = 0; for (let x = c - run.setup.half; x <= c + run.setup.half; x += w.dx) { const k = (j * w.nx + Math.floor(x / w.dx)) * 4; s += F.T0[k] - T[k]; n++; } dy.push(s / n); }
+      const at = (y) => { const j = Math.round(y / w.dx); return (dy[j - 3] + dy[j] + dy[j + 3] + dy[j - 6] + dy[j + 6]) / 5; }; return { near: at(292), mid: at(240), below: at(330) };
+    })); } });
+    const a = reach[0], z = reach[3]; r.m = r.m || {};
+    check('step', 'the bed just above the step drops first', a.near > 0.25 && a.near > a.mid, 'after a year: ' + f2(a.near) + ' m down just above, ' + f2(a.mid) + ' m down 50 m further up');
+    check('step', 'the digging works its way upstream', z.mid > a.mid + 0.1, '50 m up: ' + f2(a.mid) + ' m down after 1 year, ' + f2(z.mid) + ' m after 4');
+    check('step', 'what it digs out fills the hole below', z.below < -0.2, 'below the step the bed came up ' + f2(-z.below) + ' m');
+  },
+  /** Gravel without plants splits into braids; the same reach with seeds has fewer threads. */
+  async bare() {
+    const [no, yes] = await Promise.all([run({ setup: 'bare', settings: { weather: 'steady', seeds: false } }, 5), run({ setup: 'bare' }, 5)]); sane('bare', no);
+    check('bare', 'bare gravel splits into braids', no.m.threads > 1.7, f2(no.m.threads) + ' threads');
+    check('bare', 'without plants it spreads wider than with them', no.m.width > yes.m.width * 1.05, f1(no.m.width) + ' m bare, ' + f1(yes.m.width) + ' m with seeds landing');
+  },
+  /** Roots hold a bank: willows all along the banks against none. */
+  async roots() {
+    const go = (veg) => F.open({ setup: 'bends', dx: 2, settings: { weather: 'steady', seeds: false } }).then(async (f) => { try {
+      await f.eval((v) => { const { sim, w, run } = F, T = sim.readTerrain(); for (let j = 0; j < w.ny; j++) for (let i = 0; i < w.nx; i++) { const k = (j * w.nx + i) * 4, d = Math.abs((i + 0.5) * w.dx - run.setup.line((j + 0.5) * w.dx)); if (d > run.setup.half + 0.5 && d < 26) { T[k + 2] = v ? 6 : 0; T[k + 3] = v ? 1 : 0; } } sim.restore(T, null, sim.readLoose()); }, veg);
+      for (let y = 0; y < 3; y++) await f.year(); return await f.measure(); } finally { await f.close(); } });
+    const [willow, none] = await Promise.all([go(true), go(false)]);
+    check('roots', 'willows cut bank loss by more than half', willow.taken < 0.5 * none.taken, 'land taken: ' + f1(none.taken) + ' m2 bare, ' + f1(willow.taken) + ' m2 with willows');
+  },
+  /** Stop the stones arriving (a dam upstream) and the clear, hungry water digs. */
+  async stones() {
+    const top = (r) => r.top; const go = (stones) => { let t; return run({ setup: 'bends', settings: { weather: 'steady', stones } }, 5, async (f) => { t = await f.eval(() => { const { sim, w, run } = F, T = sim.readTerrain(); let s = 0, n = 0; for (let y = 4; y < 70; y += w.dx) { const c = run.setup.line(y); for (let x = c - 4; x <= c + 4; x += w.dx) { const k = (Math.floor(y / w.dx) * w.nx + Math.floor(x / w.dx)) * 4; s += T[k] - F.T0[k]; n++; } } return s / n; }); }).then((r) => Object.assign(r, { top: t })); };
+    const [fed, starved] = await Promise.all([go(true), go(false)]);
+    check('stones', 'with no stones arriving the upper bed digs down', top(starved) < top(fed) - 0.1, 'bed change near the top: ' + f2(top(fed)) + ' m fed, ' + f2(top(starved)) + ' m starved');
+  },
+  /** The player's tools do what they say, and undo takes them back, stones and all. */
+  async tools() {
+    const f = await F.open({ setup: 'bends', dx: 2 });
+    try {
+      const r = await f.eval(() => {
+        const { run, sim } = F, o = {}, P = (x, y) => sim.probe(x, y), x = 60, y = 180, h0 = P(x, y).h;
+        run.mark(); for (let i = 0; i < 20; i++) run.tool('gravel', x, y, 6, 0.05); const a = P(x, y); o.gravelUp = a.h - h0; o.gravel = a.gravel;
+        run.undo(); const b = P(x, y); o.back = Math.abs(b.h - h0); o.gravelBack = b.gravel;
+        run.mark(); for (let i = 0; i < 20; i++) run.tool('dig', x, y, 6, 0.05); o.dug = h0 - P(x, y).h; run.undo();
+        run.mark(); run.tool('willow', x, y, 6, 0.05); o.willow = P(x, y).cover; run.undo(); o.undone = P(x, y).cover;
+        run.tool('step', 120, 100, 3, 0.05); run.tool('step', 120, 100, 3, 0.05); o.step = P(120, 100).cover; return o;
+      });
+      check('tools', 'gravel goes down as gravel and undo takes it back', r.gravelUp > 0.3 && Math.abs(r.gravel - r.gravelUp) < 0.02 && r.back < 1e-4 && r.gravelBack < 1e-3, 'laid ' + f2(r.gravel) + ' m, left after undo ' + f2(r.gravelBack));
+      check('tools', 'dig digs, willow plants, log step builds', r.dug > 0.3 && r.willow === 6 && r.undone !== 6 && r.step === 8, 'dug ' + f2(r.dug) + ' m');
+      check('tools', 'no errors', !f.errors.length, f.errors[0]);
+    } finally { await f.close(); }
+  }
+};
+
+(async () => {
+  const want = process.argv.slice(2).filter((a) => GROUPS[a]), list = want.length ? want : Object.keys(GROUPS), t0 = Date.now();
+  const next = async () => { while (list.length) { const g = list.shift(), t = Date.now(); try { await GROUPS[g](); } catch (e) { check(g, 'ran without crashing', false, e.message.split('\n')[0]); } console.log('     ' + g + ' took ' + Math.round((Date.now() - t) / 1000) + ' s'); } };
+  await Promise.all([next(), next()]);
+  const bad = results.filter((r) => !r.ok).length; console.log((results.length - bad) + ' of ' + results.length + ' passed in ' + Math.round((Date.now() - t0) / 1000) + ' s'); process.exit(bad ? 1 : 0);
+})();

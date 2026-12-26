@@ -5,7 +5,7 @@
      flow    {base, bank, flood}: m3/s at low water, brim-full, and in a big flood
    Creek.BENCH.setups lists the reaches. Water comes in at the top (north) and leaves at the bottom. */
 (function () {
-  const CV = Creek.CONFIG.COVER, W = 240, H = 360;
+  const CV = Creek.CONFIG.COVER, W = 240, H = 360, LEDGE = 18;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   function hash(ix, iy) { let h = (ix * 374761393 + iy * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
@@ -44,7 +44,7 @@
       const t = clamp((d - P.half) / P.run, 0, 1), z = d < P.half ? bed : bed + (land - bed) * (t * t * (3 - 2 * t));
       const chan = d < P.half + P.run * 0.8, rockFlat = bedAt(at) - (P.drop || 0) - 1.6 + 0.5 * (noise(x / 40, y / 40) - 0.5);
       let rock = Math.min(rockFlat + (bluff > 0.1 ? bluff * 0.7 : 0), z - 0.3);
-      if (y > H - 4 && chan) rock = Math.min(z, bed) - 0.05;                 // a ledge at the very end holds the way out
+      if (y > H - LEDGE && chan) rock = Math.max(rock, Math.min(z, bed) - 0.05 - 0.25 * (1 - sstep(H - LEDGE, H - LEDGE + 8, y)));   // a limestone ledge across the bottom end holds the way out, as a riffle does
       let cover = CV.PASTURE, grow = 0.6; const nz = noise(x / 22 + 4, y / 22), nz2 = noise(x / 7, y / 7 + 9);
       if (P.plants === 0) { cover = CV.BARE; grow = 0; if (bluff > 0.6) { cover = CV.PRAIRIE; grow = 0.7; } }
       else if (nz > 0.66 && nz2 > 0.35) { cover = CV.TREE; grow = 0.9; }
@@ -61,7 +61,7 @@
     }
     return {
       nx, ny, dx, T, M, gravel, flow: P.flow,
-      phys: Object.assign({ fac: 20, soft: 0.08, gravel: 6, bend: 9, bankK: 1.4e-5, feed: 1, feedTo: 20, srcMud: 0.007, outSlope: P.fall * 0.85 }, P.phys),
+      phys: Object.assign({ fac: 20, soft: 0.04, gravel: 6, bend: 9, bankK: 1.4e-5, feed: 1, feedTo: 20, srcMud: 0.007, outSlope: P.fall * 0.85 }, P.phys),
       meta: {
         mapW: W, mapH: H, streams: [{ id: 'main', name: 'The creek', pts: line, wbed: P.half, run: P.run }], fields: [], farm: null, samples, rects: {},
         sources: { main: { x0: x0 - P.half, x1: x0 + P.half, y0: 0, y1: 5 } }

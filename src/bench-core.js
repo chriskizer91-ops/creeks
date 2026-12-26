@@ -136,7 +136,7 @@
 
   // ---------------------------------------------------------------- one task per reach
   const GOALS = {
-    bends: { text: 'Let the creek wander: build 2,000 square feet of new land on the inside of its bends', unit: 'sq ft', want: 2000, get: (m) => m.given * FT * FT, up: true },
+    bends: { text: 'Let the creek wander: build 10,000 square feet of new land on the inside of its bends', unit: 'sq ft', want: 10000, get: (m) => m.given * FT * FT, up: true },
     ditch: { text: 'Heal the ditch: bring the banks down to 5 feet or less, and keep them there 5 years', unit: 'ft', want: 5, get: (m) => m.bankHeight * FT, up: false, hold: 5 },
     step:  { text: 'Hold the line: keep the step from cutting into the top half of the creek for 25 years', unit: 'years', want: 25, get: (m, r) => (m.stepY != null && m.stepY < Creek.BENCH.H / 2 ? 0 : Math.floor(r.year)), up: true, lost: (m) => m.stepY != null && m.stepY < Creek.BENCH.H / 2 },
     bare:  { text: 'Knit the braids: get the water into one channel (fewer than 1.3 threads) for 5 years', unit: 'threads', want: 1.3, get: (m) => m.threads, up: false, hold: 5 }
