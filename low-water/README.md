@@ -41,6 +41,8 @@ can be picked up and skipped.
 Changing `src/` only needs `build.py`. Changing the land, water or planting means running `cd gen && sh build_world.sh` (about 15 minutes on 2 cores; also needs gcc,
 scipy and opencv). Work files go in `/tmp/w`. `gen/trees/barks.py` reads bark pictures from his `Altars-of-thariea-` repo, expected at `refs/Altars-of-thariea-`;
 it is only needed to repaint bark, and the finished bark is already in `assets/trees`.
+**Heads-up:** the trees and plants in `assets/trees` and `assets/plants` got a last round of touch-ups after they were packed for the game. Running `packveg.py`, `scatter.py` or
+`build_world.sh` brings those in, so some trees change shape and plants move. That is expected. It builds and looks fine at three spots; the play checks have not been run on it.
 
 ## Jobs that can go to separate conversations (they don't touch each other)
 1. **A second creek.** `gen/path.py` (its line), `gen/maps.py` (bed, banks, ledges), `gen/scatter.py` (plants), `src/places.js`, and LOOK in `src/render.js` (sun, sky, haze).
