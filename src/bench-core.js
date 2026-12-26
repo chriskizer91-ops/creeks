@@ -8,7 +8,7 @@
      run.flow            m3/s arriving right now                         run.peak   this year's flood (m3/s)
      run.settings        {stones, seeds, weather}: stones from upstream? seeds landing? 'gentle' | 'normal' | 'wild' floods, 'steady' for tests
      run.callFlood()     the next flood is the big one (starts right away if the water is low)
-     run.tool(id, x, y, r, dt, st)   work the land: 'dig' | 'pile' | 'gravel' | 'willow' | 'grass' | 'tree' | 'step' (a log and rock step)
+     run.tool(id, x, y, r, dt, st)   work the land: 'dig' | 'pile' | 'gravel' | 'willow' | 'grass' | 'tree' | 'step' (a log and rock step) | 'raise' (one more log on a step that stands)
                          call run.mark() once before a stroke, so run.undo() can take it back
      run.undo()          puts the land AND the clock back to just before the last stroke: {year, gone} (gone = years taken back), or false
      run.undoInfo()      the same answer without doing it, or null if there is nothing to undo
@@ -88,9 +88,10 @@
     if (!natural) { this.t = (Math.floor(this.t / YEAR) + 1) * YEAR; this.year = this.t / YEAR; }
     this.sim.sprout(this.settings.seeds ? 0.07 * (this.setup.seeds == null ? 1 : this.setup.seeds) : 0, 0.22, 1.1);
     const m = this.measure(); m.peak = this.peak; this.history.push(m); if (this.history.length > 240) this.history = this.history.filter((_, i) => i % 2 === 0);
-    this.peak = this._pickPeak(); this._emit('year', m);
-    const g = this.goal(), L = GOALS[this.id].lost; if (g.done && !this.met) { this.met = true; this._emit('goal', g); }
-    if (!this.met && L && L(m, this)) this.lost = true;         // judged once a year, by what the creek did; lost stays lost until the reach is started over (or undone)
+    this.peak = this._pickPeak();
+    const g = this.goal(), L = GOALS[this.id].lost, won = g.done && !this.met; if (won) this.met = true;
+    if (!this.met && L && L(m, this)) this.lost = true;         // judged once a year, by what the creek did, before anybody is told about the year; lost stays lost until the reach is started over (or undone)
+    this._emit('year', m); if (won) this._emit('goal', g);
   };
 
   // ---------------------------------------------------------------- working the land
@@ -119,12 +120,13 @@
   };
   P.tool = function (id, x, y, r, dt, st) {
     const s = this.sim, amt = 1.2 * Math.min(dt || 0.016, 0.05), log = Math.max(1.5, this.dx * 1.1);
-    if (id === 'step' && this._crest == null) { const q = s.probe(x, y); this._crest = q.cover === 8 ? q.h + LOG : -1e3; }      // a stroke that begins on a log step builds it one log higher
+    if ((id === 'step' || id === 'raise') && this._crest == null) { const q = s.probe(x, y); this._crest = q.cover === 8 ? q.h + LOG : -1e3; }      // a stroke that begins on a log step builds it one log higher
     if (id === 'gravel') s.layGravel(x, y, r, amt);
     else if (id === 'dig' || id === 'pile') s.applyTool(GL[id], x, y, r, amt, 1, 0);          // 1: digging takes log steps out too
     else if (id === 'step') s.applyTool(6, x, y, log, LOG, this._crest, 0);
+    else if (id === 'raise') s.applyTool(6, x, y, this.dx * 0.6, LOG, this._crest, 1);         // only squares that are a log step already
     else if (GL[id] != null) s.applyTool(GL[id], x, y, r, 0, 0, 0);
-    if (id === 'dig' || id === 'pile' || id === 'gravel' || id === 'step') this._touch(x, y, id === 'step' ? log : r);
+    if (id === 'dig' || id === 'pile' || id === 'gravel' || id === 'step' || id === 'raise') this._touch(x, y, id === 'step' ? log : id === 'raise' ? this.dx * 0.6 : r);
     this.last = null;
   };
 
@@ -189,7 +191,7 @@
 
   // ---------------------------------------------------------------- one task per reach
   const GOALS = {
-    bends: { text: 'Let the creek wander: build 10,000 square feet of new land on the inside of its bends', unit: 'sq ft', want: 10000, get: (m) => m.given * FT * FT, up: true },
+    bends: { text: 'Let the creek wander: build 15,000 square feet of new land on the inside of its bends', unit: 'sq ft', want: 15000, get: (m) => m.given * FT * FT, up: true },
     ditch: { text: 'Heal the ditch within 25 years: banks of 5 feet or less, 5 years in a row', unit: 'ft', want: 5, get: (m) => m.bankHeight * FT, up: false, hold: 5, by: 25, lost: (m, r) => r.year > 24.9 },
     step:  { text: 'Hold the line: keep the step from digging its way past the dashed line for 25 years', unit: 'years', want: 25, line: 210, get: (m, r) => (m.stepY != null && m.stepY < 210 ? 0 : Math.floor(r.year)), up: true, lost: (m) => m.stepY != null && m.stepY < 210 },     // line: metres from the top
     bare:  { text: 'Knit the braids: get the water into one channel (fewer than 1.4 streams on average) for 5 years', unit: 'streams', want: 1.4, get: (m) => m.threads, up: false, hold: 5 }

@@ -19,7 +19,7 @@
     damaged: 'That save looks broken, so it was not opened. Your ranch is just as you left it.',
     version: 'That save is from a different version of the game, so it cannot be opened here.',
     empty: 'There is nothing saved there yet.',
-    blank: 'The land could not be read just now, so nothing was saved. Your last save is still there: reload the game to get your ranch back.',
+    blank: 'The land could not be read just now, so nothing was saved and your older saves were left alone. Reload the game, then pick Load game in the menu.',
     generic: 'Something went wrong while saving. The game is fine. Try again in a moment.'
   };
   let game = null, ui = null;

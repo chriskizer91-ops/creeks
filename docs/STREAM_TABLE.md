@@ -30,7 +30,10 @@ The numbers live in `GOALS` in `src/bench-core.js`.
 **Undo goes back in time.** `run.undo()` puts back the land, the year, the floods still to come and everything the task has counted, to just before the last stroke.
 Giving the land back and keeping the years would be a free repair every time. `run.undoInfo()` says how far back it would go.
 
-**Log steps** can be built up: a new stroke that begins on a log step puts one more log (45 cm) on top. Digging takes them out.
+**Log steps** can be built up: a new stroke that begins on a log step puts one more log (45 cm) on top. Digging takes them out. On the screen a tap on a step does it (`run.tool('raise', …)` on the step's own squares, then
+`'step'` to reach further into the banks), and it stops when the step is as high as the banks.
+
+**Known flaw:** on 2 m squares the edge between gravel and bank starts out in small teeth. The floods wear them away within a few years.
 
 Every reach starts with low water standing in its channel (`world.water`), so the creek is running from the first moment.
 

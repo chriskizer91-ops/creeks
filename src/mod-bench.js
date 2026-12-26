@@ -287,22 +287,24 @@
     for (let j = Math.floor((p.y - reach) / dx); j <= (p.y + reach) / dx; j++) for (let i = Math.floor((p.x - reach) / dx); i <= (p.x + reach) / dx; i++) if (dam(i, j)) { const d = Math.hypot(X(i) - p.x, X(j) - p.y); if (d < d0) { d0 = d; on = [i, j]; } }
     if (!on) return null;
     const seen = new Set(), todo = [on], c = []; while (todo.length) { const [i, j] = todo.pop(), k = j * nx + i; if (!dam(i, j) || seen.has(k)) continue; seen.add(k); c.push({ x: X(i), y: X(j), h: T[k * 4] }); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (a || b) todo.push([i + a, j + b]); }
-    // its line: the way it lies, and for every stride along it the middle of its squares
+    c.sort((x, y) => x.h - y.h); const mid = c[c.length >> 1], top = mid.h + 0.45; if (top > floorAt(mid.y) + 0.1) { say('This step is as high as the banks now.'); return c; }
+    // its line: the way it lies, and for every stride along it the middle of its squares and how far they lie apart
     let mx = 0, my = 0, a = 0, b = 0, q = 0; for (const e of c) { mx += e.x / c.length; my += e.y / c.length; } for (const e of c) { a += (e.x - mx) ** 2; b += (e.y - my) ** 2; q += (e.x - mx) * (e.y - my); }
-    const way = 0.5 * Math.atan2(2 * q, a - b), ca = Math.cos(way), sa = Math.sin(way), off = new Map(); for (const e of c) { const u = Math.round(((e.x - mx) * ca + (e.y - my) * sa) / dx), t = off.get(u) || [0, 0]; t[0] += (e.y - my) * ca - (e.x - mx) * sa; t[1]++; off.set(u, t); }
+    const way = 0.5 * Math.atan2(2 * q, a - b), ca = Math.cos(way), sa = Math.sin(way), off = new Map(); for (const e of c) { const u = Math.round(((e.x - mx) * ca + (e.y - my) * sa) / dx), t = off.get(u) || [0, 0, 1e9, -1e9], v = (e.y - my) * ca - (e.x - mx) * sa; t[0] += v; t[1]++; t[2] = Math.min(t[2], v); t[3] = Math.max(t[3], v); off.set(u, t); }
     const us = [...off.keys()].sort((x, y) => x - y), at = (u, near) => { const v = off.get(near)[0] / off.get(near)[1]; return [mx + u * dx * ca - v * sa, my + u * dx * sa + v * ca]; };
-    c.sort((x, y) => x.h - y.h); const mid = c[c.length >> 1], pts = [[mid.x, mid.y]].concat(us.map((u) => at(u, u)));       // the engine takes the height from the first stamp: a log above the step's middle height
-    for (const [u, sg] of [[us[0], -1], [us[us.length - 1], 1]]) for (let k = 1; k * dx <= 8; k++) { const e = at(u + sg * k, u), i = Math.floor(e[0] / dx), j = Math.floor(e[1] / dx); if (i < 0 || j < 0 || i >= nx || j >= s.ny || T[(j * nx + i) * 4] > Math.min(mid.h + 0.45, floorAt(e[1]) - 0.1)) break; pts.push(e); }
-    mark(); stamps('step', pts, 2, 0.05); const up = s.probe(mid.x, mid.y).h - mid.h; say(up > 0.1 ? 'Another log on top. The step stands ' + ft(up) + ' higher now.' : 'This step cannot go any higher.'); afterWork(); return c;
+    const pts = [[mid.x, mid.y]].concat(c.filter((e) => e !== mid && e.h < mid.h + 0.35).map((e) => [e.x, e.y])), more = [];       // its own squares, those that are not that high yet. The engine takes the height from the first stamp: a log above the step's middle height
+    for (const [u, sg] of [[us[0], -1], [us[us.length - 1], 1]]) if (off.get(u)[3] - off.get(u)[2] < 4 * dx) for (let k = 1; k * dx <= 8; k++) { const e = at(u + sg * k, u), i = Math.floor(e[0] / dx), j = Math.floor(e[1] / dx); if (i < 0 || j < 0 || i >= nx || j >= s.ny || T[(j * nx + i) * 4] > Math.min(top, floorAt(e[1]) - 0.1)) break; more.push(e); }
+    mark(); stamps('raise', pts, 2, 0.05); stamps('step', more, 2, 0.05); const up = s.probe(mid.x, mid.y).h - mid.h; say(up > 0.1 ? 'Another log on top. The step stands ' + ft(up) + ' higher now.' : 'This step cannot go any higher.'); afterWork(); return c;
   }
   /** Undo turns the clock back together with the land. When that takes half a year or more of the creek's own work with it, the first tap only says so. */
   function undo() {
     if (!S.run) return; resetGL(); const run = S.run, back = run.undoInfo(), now = Math.floor(run.year + 1e-6); if (!back) { say('Nothing to undo.'); return; }
     if (back.gone >= 0.5 && !S.sure) {
+      if (S.panel) closePanel();                                     // on a low, wide screen it would lie on top of the question
       const n = Math.round(back.gone); S.sure = true; clearTimeout(S.sureT); S.sureT = setTimeout(() => { S.sure = false; if (S.run) renderWork(); }, 8000); renderWork();
       say('This turns the clock back to ' + (back.year === now ? 'earlier in year ' : 'year ') + back.year + ', just before your last change. What the creek did ' + (n > 1 ? 'in the ' + n + ' years ' : '') + 'since then is undone too. Tap Undo again to do it.', 8000, { hold: true }); return;
     }
-    clearTimeout(S.sureT); S.sure = false; run.undo(); if (S.hands.length) S.hand = S.hands.pop(); rewind(now); if (back.gone >= 0.5) S.view.fresh = true;       // trees that fell since then stand again at once
+    clearTimeout(S.sureT); S.sure = false; run.undo(); if (S.hands.length) S.hand = S.hands.pop(); rewind(now); S.view.fresh = true;       // trees that fell since then stand again at once
     afterWork(); say(back.gone >= 0.5 || back.year !== now ? 'Back in year ' + back.year + '. The land is as it was just before your last change.' : 'Put back the way it was before your last change.');
   }
   /** The clock has gone back: forget what was noted, won or lost after this moment, so that it can be told again if it happens again. was = the year it showed before. */
@@ -571,7 +573,7 @@ ${HIDE}, ${HIDE} * { visibility: hidden !important; }
 @media (max-width: 819px) and (orientation: landscape) { #bnFlow, #bnFlood span { display: none !important; } #bn #bnFlood { padding: 0 10px; } #bn #bnTools button { width: 44px; flex-basis: 44px; font-size: 10.5px; } #bn #bnTools { gap: 3px; } }
 @media (min-width: 600px) and (max-width: 819px) and (orientation: portrait) { #bnTray { flex-direction: column; } #bn #bnTools button { width: 66px; flex-basis: 66px; font-size: 12px; } #bnFlow { width: 150px; flex-basis: 150px; } }
 @media (max-width: 380px) { #bnTime { gap: 5px; } #bnSpeed button { min-width: 44px; padding: 0 3px; font-size: 12.5px; } #bn #bnFlood { padding: 0 9px 0 7px; gap: 4px; font-size: 12.5px; } #bn #bnFlood .bi { width: 20px; } #bn #bnPlay { width: 44px; } #bn #bnTools { gap: 4px; } #bn #bnTools button { font-size: 11px; letter-spacing: -.25px; } }
-@media (max-height: 460px) { #bnLeft { z-index: 2; } #bnCutCv { height: 96px; } #bnCutNote { display: none; } #bn #bnTools button { height: 48px; } #bnLeft { top: calc(58px + var(--safe-t)); } #bnTask.open .bnmore { max-height: 200px; overflow: auto; } }
+@media (max-height: 460px) { #bn #bnToast { position: fixed; right: 10px; bottom: calc(var(--bntray, 80px) + 60px); width: min(310px, 46%); } #bnLeft { z-index: 2; } #bnCutCv { height: 96px; } #bnCutNote { display: none; } #bn #bnTools button { height: 48px; } #bnLeft { top: calc(58px + var(--safe-t)); } #bnTask.open .bnmore { max-height: 200px; overflow: auto; } }
 `;
   const round = (id, icon, label, title) => '<button class="bnround" id="' + id + '" title="' + title + '" aria-label="' + label + '">' + ico(icon) + '<span>' + label + '</span></button>';
   function build() {

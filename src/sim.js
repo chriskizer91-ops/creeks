@@ -341,7 +341,7 @@ void main(){
     float fl = u_href - u_depth*(1.-pow(r/u_radius,2.));
     t.r = max(fl, t.g); t.b = 10.; t.a = 0.;
   }
-  else if (u_tool==6){ if (ci!=8 || t.r+u_amount < u_href+0.1){ t.r += u_amount; t.b = 8.; t.a = 1.; } }     // check dam; u_href = how high one that stands already may be built
+  else if (u_tool==6){ if (ci==8 ? t.r+u_amount < u_href+0.1 : u_depth < 0.9){ t.r += u_amount; t.b = 8.; t.a = 1.; } }     // check dam; u_href = how high one that stands already may be built, u_depth 1 = build up only, set nothing new
   else if (u_tool==7){            // swale: a level ditch with its spoil piled on the downhill side
     vec2 g = vec2(H(p+ivec2(1,0))-H(p-ivec2(1,0)), H(p+ivec2(0,1))-H(p-ivec2(0,1)));
     float lg = length(g); vec2 down = lg>1e-5 ? -g/lg : vec2(0.);
