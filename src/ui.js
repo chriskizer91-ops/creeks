@@ -302,13 +302,13 @@
     const gravel = i.gravel || 0, mud = i.freshMud || 0, soil = i.h - i.bed - gravel - mud, f = i.field && g.fields[i.field - 1], u = f && C.uses[f.use], out = [];
     const under = soil < 0.03 ? 'limestone' : (i.soil ? 'sandy loam' : 'black clay') + ', ' + deep(soil) + ' over rock';
     const stones = gravel >= 0.15 ? 'gravel bar, ' + deep(gravel) + ' deep' : gravel >= 0.02 ? 'thin gravel, ' + deep(gravel) + ' deep' : '', cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-    if (mud >= 0.01) { out.push('Fresh mud, ' + deep(mud) + ' deep'); out.push('on ' + (stones ? 'gravel, ' + deep(gravel) + ' deep' : under)); }
+    if (mud >= 0.01) { out.push('Mud, ' + deep(mud) + ' deep'); out.push('on ' + (stones ? 'gravel, ' + deep(gravel) + ' deep' : under)); }
     else if (stones) { out.push(cap(stones)); out.push('on ' + under); }
     else out.push(soil < 0.03 ? 'Bare limestone' : cap(under));
     if (f) out.push(f.name + (f.kind === 'field' && u ? ' · ' + u.icon + ' ' + u.short : ''));
     const grown = i.growth > 0 && [1, 2, 3, 6, 7, 9].indexOf(i.cover) >= 0 ? ', ' + Math.round(i.growth * 100) + '% grown' : '';
     if (i.cover !== 0 || out[0] === cap(under)) out.push(covers[i.cover] + grown + (soil < 0.03 ? '' : ' · organic matter ' + Creek.somText(i.som)));
-    out.push('Ground ' + Math.round(i.h * 3.281) + ' ft high');
+    out.push('Ground ' + (i.h * 3.281).toFixed(1) + ' ft high (' + i.h.toFixed(2) + ' m)');      // the contour lines go by metres, down to a quarter of one
     if (i.depth > 0.004) out.push('💧 Water ' + deep(i.depth) + ' deep, moving ' + (i.speed * 3.281).toFixed(1) + ' ft a second');
     return out;
   };

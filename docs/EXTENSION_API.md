@@ -154,7 +154,7 @@ follows (free play after a level change; after a graphics loss, a reset and then
   the map in m/s; `Qin` water arriving from upstream in m3/s (creek base flow included); `Qout` flow leaving the ranch at the bottom edge in m3/s;
   `mudQ` soil carried out in m3/s; `size` the storm size (1, 10 or 100). A storm lasts `Creek.CONFIG.stormBurst + stormTail` simulated seconds
   (1800 + 1200, or 150 + 90 with `?quick=1`).
-- **`stormEnd` result** (`game.lastStorm`): `size, tag, peakOut (m3/s), volOut (m3), rainVol (m3), mudVol, mudConc, soilLost (m3), infilVol (m3),
+- **`stormEnd` result** (`game.lastStorm`): `size, tag, peakOut (m3/s), volOut (m3), rainVol (m3), mudVol, mudConc, soilLost (m3; gravel that only rolled along the bed is left out), infilVol (m3),
   soakShare (0..1), floodHa, fields[{id, lostPerHa, infilMm, floodHa}], an (bank analysis: {main, gullies, bankMean, gullyMean}), somMean,
   groundwater` and **`series = {t, rain, Qin, Qout, mudQ}`**: five arrays of equal length, **at most 400 points** (thinned evenly, first and last point
   kept). `t[0]` is 0; times rise; units as in the sample. `mudQ` is an addition to the planned four arrays.
@@ -403,9 +403,11 @@ On `game.sim` (the engine; read its data, never write to textures directly):
 - **`sim.markStorm()`**: copies the ground heights into texture `S` (`sim.tex.S`, R32F): "the land when this storm began". `game.startStorm` calls it (after the
   ground is dried out and the record cleared); a new `Sim`, `sim.reset()` and `sim.restore(T, …)` call it too. Tools (`sim.applyTool`) and `sim.undo()` move
   `S` by the same height change as the land, so the difference `T - S` is only what the water did.
+  `sim.readStart()` reads it. With `sim.keepStart = true` (the stream table) every undo snapshot carries its own copy of `S` and of the water, and undo puts those back instead.
+- **`sim.setSources(list)`**: `rate` is metres of depth a second over the whole rectangle; the engine evens it out so that exactly `rate x area` arrives on any cell size.
 - **The loose layer** (docs/CREEK_BED.md): gravel and fresh mud lying on the soil, in metres, **already counted in the ground height**. `sim.readLoose()` gives
   `[gravel, freshMud, 0, 0]` per cell; `sim.restore(T, M, L)` puts it back (leave `L` out and the gravel that still fits is kept); `sim.probe()` has `gravel` and
-  `freshMud`; `sim.sampleLine()` has `gravel`, `mud` and `speed`; `world.gravel` is what the ranch starts with (one number per cell);
+  `freshMud`; `sim.sampleLine()` has `gravel`, `mud` and `speed`; `world.gravel` is what the ranch starts with (one number per cell), `world.bedLift` how much laying it raised or lowered each cell (old saves are brought over with it);
   `sim.layGravel(x, y, r, amount)` spreads some. `sim.readCurrent()` gives the smoothed current: `[vx, vy, how sharply it bends (1/m), depth]`.
   `Creek.ui.groundLines(sim.probe(x, y))` turns a spot into the words the Look tool shows.
 - Existing: `sim.probe(x, y)`, `sim.readTerrain()`, `sim.readWater()`, `sim.readMoisture()`, `sim.readRecord()`, `sim.flowAcross(...)`, `sim.views()`, `sim.nx`, `sim.ny`, `sim.dx`.

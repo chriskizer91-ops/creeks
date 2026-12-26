@@ -22,9 +22,15 @@ It is separate from the ranch: its own canvas, its own engine (the same code, `s
 | `step` | the creek below has cut down, leaving a step in the bed that eats its way upstream (a headcut) | keep it below the dashed line |
 | `bare` | gravel and no plants: the water splits into braids. Roots are what knit it into one channel | knit it together |
 
-Doing nothing wins only the first reach: that one is there to be watched. The ditch is lost once the creek has taken 14,000 square feet of land,
-the step once it has dug its way past the dashed line, 100 m above where it starts. The bare gravel stays split into about two streams for as long as nobody works on it. Ground the player moves by hand is never counted as the creek's work (`run.byHand`), a flood plain dug
-lower counts as lower banks, and a lost task stays lost until the reach is started over. The numbers live in `GOALS` in `src/bench-core.js`.
+Doing nothing wins only the first reach: that one is there to be watched. The ditch must be healed within 25 years (left alone it only gets deeper),
+the step is lost once it has dug its way past the dashed line, 100 m above where it starts. The bare gravel stays split into about two streams for as long as nobody works on it. Ground the player moves by hand is never counted as the creek's work (`run.byHand`), a flood plain dug
+lower counts as lower banks, and digging by hand above the drop is not the step climbing. Whether a task is lost is judged once a year, from what the creek did.
+The numbers live in `GOALS` in `src/bench-core.js`.
+
+**Undo goes back in time.** `run.undo()` puts back the land, the year, the floods still to come and everything the task has counted, to just before the last stroke.
+Giving the land back and keeping the years would be a free repair every time. `run.undoInfo()` says how far back it would go.
+
+**Log steps** can be built up: a new stroke that begins on a log step puts one more log (45 cm) on top. Digging takes them out.
 
 Every reach starts with low water standing in its channel (`world.water`), so the creek is running from the first moment.
 

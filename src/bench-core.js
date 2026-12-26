@@ -10,16 +10,22 @@
      run.callFlood()     the next flood is the big one (starts right away if the water is low)
      run.tool(id, x, y, r, dt, st)   work the land: 'dig' | 'pile' | 'gravel' | 'willow' | 'grass' | 'tree' | 'step' (a log and rock step)
                          call run.mark() once before a stroke, so run.undo() can take it back
+     run.undo()          puts the land AND the clock back to just before the last stroke: {year, gone} (gone = years taken back), or false
+     run.undoInfo()      the same answer without doing it, or null if there is nothing to undo
      run.measure()       reads the land back and returns numbers (a few ms; not every frame)
      run.history         one measure() per finished year (thinned to 240)
-     run.goal()          {text, value, unit, want, held, hold, limit, line, share, done, lost}: how the reach's own task is going (lost: too late; start over)
+     run.goal()          {text, value, unit, want, held, hold, by, line, share, done, lost}: how the reach's own task is going (by: the year it must be done by, or 0; lost: too late, start over)
      run.on(name, fn)    'year' (measure) | 'flood' (peak) | 'goal' (goal, the first time it is met) | 'reset'
      run.reset(), run.dispose() */
 (function () {
   const YEAR = 450;                    // seconds of engine time in one year
   const FT = 3.281;
 
-  function rng(seed) { let a = seed | 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function rng(seed) {
+    let a = seed | 0; const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    f.at = (v) => { if (v !== undefined) a = v; return a; };           // where the dice stand, so undo can put them back too
+    return f;
+  }
 
   function BenchRun(gl, id, o) {
     o = o || {};
@@ -27,7 +33,8 @@
     this.mapW = Creek.BENCH.W; this.mapH = Creek.BENCH.H;
     this.world = Creek.benchWorld(this.id, this.dx); this.sim = new Creek.Sim(gl, this.world);
     if (o.phys) Object.assign(this.sim.phys, o.phys);
-    this.settings = { stones: true, seeds: true, weather: 'normal' };
+    this.sim.keepStart = true;                             // undo goes back in time here, so the engine must remember "the land by hand alone" (sim.readStart) with every snapshot
+    this.settings = Object.assign({ stones: true, seeds: true, weather: 'normal' }, o.settings);
     this._feed = this.sim.phys.feed; this._ev = {}; this._begin();
   }
   const P = BenchRun.prototype;
@@ -57,7 +64,7 @@
   };
   P.callFlood = function () {
     const u = (this.t % YEAR) / YEAR;
-    if (u >= 0.78 || u < 0.06) { this.peak = this.setup.flow.flood; if (u >= 0.78) this._endYear(); this.peak = this.setup.flow.flood; this.t = Math.floor(this.t / YEAR) * YEAR + 0.06 * YEAR; this._emit('flood', this.peak); return true; }
+    if (u >= 0.78 || u < 0.06) { if (u >= 0.78) this._endYear(); this.peak = this.setup.flow.flood; this.t = Math.floor(this.t / YEAR) * YEAR + 0.06 * YEAR; this._emit('flood', this.peak); return true; }
     this.big = true; return false;                         // a flood is already running: the big one is next
   };
 
@@ -82,27 +89,42 @@
     this.sim.sprout(this.settings.seeds ? 0.07 * (this.setup.seeds == null ? 1 : this.setup.seeds) : 0, 0.22, 1.1);
     const m = this.measure(); m.peak = this.peak; this.history.push(m); if (this.history.length > 240) this.history = this.history.filter((_, i) => i % 2 === 0);
     this.peak = this._pickPeak(); this._emit('year', m);
-    const g = this.goal(); if (g.done && !this.met) { this.met = true; this._emit('goal', g); }
+    const g = this.goal(), L = GOALS[this.id].lost; if (g.done && !this.met) { this.met = true; this._emit('goal', g); }
+    if (!this.met && L && L(m, this)) this.lost = true;         // judged once a year, by what the creek did; lost stays lost until the reach is started over (or undone)
   };
 
   // ---------------------------------------------------------------- working the land
+  const LOG = 0.45;                    // how high one log step stands (m)
   const GL = { dig: 0, pile: 1, grass: 2, tree: 3, willow: 4, step: 6 };
-  P.mark = function () { this.sim.saveUndo(); this._strokes.push([]); if (this._strokes.length > 60) this._strokes.shift(); };
-  P.undo = function () { const ok = this.sim.undo(); if (ok) { (this._strokes.pop() || []).forEach((c) => { this.byHand[c] = 0; }); this.last = null; } return ok; };
+  P.mark = function () {
+    this.sim.saveUndo(); this._crest = null;
+    this._strokes.push({ cells: [], t: this.t, peak: this.peak, big: this.big, met: this.met, lost: this.lost, threads: this._threads, counted: this._counted, dice: this.rand.at(), seeds: this.sim._seed, history: this.history.slice() });
+    if (this._strokes.length > 60) this._strokes.shift();
+  };
+  P.undoInfo = function () { const s = this._strokes[this._strokes.length - 1]; return s && this.sim.undoDepth() ? { year: Math.floor(s.t / YEAR + 1e-6), gone: (this.t - s.t) / YEAR } : null; };
+  /** Back to just before the last stroke: the land and the clock with it, the years since then and the weather still to come. Otherwise undo would be a free repair:
+      the creek's work gone, the years kept. */
+  P.undo = function () {
+    const back = this.undoInfo(); if (!back || !this.sim.undo()) return false;
+    const s = this._strokes.pop(); s.cells.forEach((c) => { this.byHand[c] = 0; });
+    this.t = s.t; this.year = s.t / YEAR; this.peak = s.peak; this.big = s.big; this.met = s.met; this.lost = s.lost; this._threads = s.threads; this._counted = s.counted; this.rand.at(s.dice); this.sim._seed = s.seeds;
+    this.history = s.history; this.flow = this._flowAt((this.t % YEAR) / YEAR); this.last = null; return back;
+  };
   /** Remember which ground was moved by hand, so the creek gets neither the credit nor the blame for it. */
   P._touch = function (x, y, r) {
-    const { nx, ny, dx } = this.sim, log = this._strokes[this._strokes.length - 1];
+    const { nx, ny, dx } = this.sim, log = (this._strokes[this._strokes.length - 1] || {}).cells;
     for (let j = Math.max(0, Math.floor((y - r) / dx)); j <= Math.min(ny - 1, Math.floor((y + r) / dx)); j++) for (let i = Math.max(0, Math.floor((x - r) / dx)); i <= Math.min(nx - 1, Math.floor((x + r) / dx)); i++) {
       const c = j * nx + i; if (!this.byHand[c] && Math.hypot((i + 0.5) * dx - x, (j + 0.5) * dx - y) < r) { this.byHand[c] = 1; if (log) log.push(c); }
     }
   };
   P.tool = function (id, x, y, r, dt, st) {
-    const s = this.sim, amt = 1.2 * Math.min(dt || 0.016, 0.05);
+    const s = this.sim, amt = 1.2 * Math.min(dt || 0.016, 0.05), log = Math.max(1.5, this.dx * 1.1);
+    if (id === 'step' && this._crest == null) { const q = s.probe(x, y); this._crest = q.cover === 8 ? q.h + LOG : -1e3; }      // a stroke that begins on a log step builds it one log higher
     if (id === 'gravel') s.layGravel(x, y, r, amt);
-    else if (id === 'dig' || id === 'pile') s.applyTool(GL[id], x, y, r, amt, 0, 0);
-    else if (id === 'step') s.applyTool(6, x, y, Math.max(1.5, this.dx * 1.1), 0.45, 0, 0);
+    else if (id === 'dig' || id === 'pile') s.applyTool(GL[id], x, y, r, amt, 1, 0);          // 1: digging takes log steps out too
+    else if (id === 'step') s.applyTool(6, x, y, log, LOG, this._crest, 0);
     else if (GL[id] != null) s.applyTool(GL[id], x, y, r, 0, 0, 0);
-    if (id === 'dig' || id === 'pile' || id === 'gravel' || id === 'step') this._touch(x, y, r);
+    if (id === 'dig' || id === 'pile' || id === 'gravel' || id === 'step') this._touch(x, y, id === 'step' ? log : r);
     this.last = null;
   };
 
@@ -130,10 +152,10 @@
       Above 2.2 is where stream surveyors stop calling a creek entrenched. A flood plain dug lower down counts, as it should.)
       cut, built (m3 since the start), left (m3 gone off the bottom end; less than 0 if more came in than left), taken / given (m2 of land the creek
       took from its banks / gave back; ground moved by hand is left out of both: dug (m2) is what was dug away by hand), threads (how many streams the water splits into, counted as the year's flood goes down, when bars stand out of the water and still have water
-      on both sides; a stream counts if it carries at least an eighth of the creek, so still pools do not), stepY (how far up the table digging has reached, m from the
-      top; null if it has not started), gravel, mud (m3 lying loose), plants (share of the creek corridor under willows, grass or trees) */
+      on both sides; a stream counts if it carries at least an eighth of the creek, so still pools do not), stepY (how far up the table the creek's digging has reached, m from the
+      top; null if it has not started; digging by hand does not count, nor does gravel laid by hand washing off again), gravel, mud (m3 lying loose), plants (share of the creek corridor under willows, grass or trees) */
   P.measure = function () {
-    const sim = this.sim, T = sim.readTerrain(), T0 = this.T0, W = sim.readWater(), G = sim.readLoose(), nx = sim.nx, ny = sim.ny, dx = sim.dx, a = dx * dx, S = this.setup;
+    const sim = this.sim, T = sim.readTerrain(), T0 = this.T0, W = sim.readWater(), G = sim.readLoose(), R = sim.readStart(), nx = sim.nx, ny = sim.ny, dx = sim.dx, a = dx * dx, S = this.setup;
     const floor = (j) => 10 + S.fall * this.mapH - S.fall * (j + 0.5) * dx, i0 = Math.round(34 / dx), i1 = nx - i0, j0 = Math.round(24 / dx), j1 = ny - Math.round(24 / dx);
     let cut = 0, built = 0, gravel = 0, mud = 0, n = 0, n0 = 0, dp = 0, taken = 0, given = 0, bed = 0, bed0 = 0, rows = 0, veg = 0, land = 0, stepY = null, wetN = 0, bad = 0, sus = 0, dug = 0, high = 0, high0 = 0;
     if (!this._w0) { let c = 0; for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (floor(j) - T0[(j * nx + i) * 4] > 0.35) c++; this._w0 = c * dx / (j1 - j0); }
@@ -149,7 +171,7 @@
         if (!isFinite(z) || !isFinite(W[k])) { bad++; continue; }
         if (d < 0) cut -= d; else built += d; gravel += G[k]; mud += G[k + 1]; sus += W[k + 1];
         if (!inside || i < i0 || i >= i1) continue;
-        const c = f - z > 0.35, c0 = f - z0 > 0.35; if (c) { n++; dp += f - z; } if (c0) { n0++; dn++; ds -= d; } const mine = this.byHand[j * nx + i]; if (c && !c0) { if (mine) dug += a; else taken += a; } else if (c0 && !c && !mine) given += a;
+        const c = f - z > 0.35, c0 = f - z0 > 0.35; if (c) { n++; dp += f - z; } if (c0) { n0++; dn++; ds += Math.min(R[k], z0) - z; } const mine = this.byHand[j * nx + i]; if (c && !c0) { if (mine) dug += a; else taken += a; } else if (c0 && !c && !mine) given += a;
         if (W[k] > 0.05) wetN++;
         if (T[k + 2] !== 0 && T[k + 3] > 0.1) veg++; land++;
       }
@@ -168,7 +190,7 @@
   // ---------------------------------------------------------------- one task per reach
   const GOALS = {
     bends: { text: 'Let the creek wander: build 10,000 square feet of new land on the inside of its bends', unit: 'sq ft', want: 10000, get: (m) => m.given * FT * FT, up: true },
-    ditch: { text: 'Heal the ditch: banks of 5 feet or less for 5 years, before the creek takes 14,000 square feet of land', unit: 'ft', want: 5, get: (m) => m.bankHeight * FT, up: false, hold: 5, limit: 14000, lost: (m) => m.taken * FT * FT > 14000 },
+    ditch: { text: 'Heal the ditch within 25 years: banks of 5 feet or less, 5 years in a row', unit: 'ft', want: 5, get: (m) => m.bankHeight * FT, up: false, hold: 5, by: 25, lost: (m, r) => r.year > 24.9 },
     step:  { text: 'Hold the line: keep the step from digging its way past the dashed line for 25 years', unit: 'years', want: 25, line: 210, get: (m, r) => (m.stepY != null && m.stepY < 210 ? 0 : Math.floor(r.year)), up: true, lost: (m) => m.stepY != null && m.stepY < 210 },     // line: metres from the top
     bare:  { text: 'Knit the braids: get the water into one channel (fewer than 1.4 streams on average) for 5 years', unit: 'streams', want: 1.4, get: (m) => m.threads, up: false, hold: 5 }
   };
@@ -177,9 +199,8 @@
     let held = 0; if (g.hold) for (let i = this.history.length - 1; i >= 0 && ok(g.get(this.history[i], this)); i--) held++;
     const start = this.history.length ? g.get(this.history[0], this) : v;
     const share = g.hold ? Math.min(1, held / g.hold) : g.up ? Math.min(1, v / g.want) : Math.min(1, Math.max(0, (start - v) / Math.max(start - g.want, 1e-3)));
-    if (!this.met && g.lost && g.lost(m)) this.lost = true;                       // lost stays lost until the reach is started over
     const lost = this.lost;
-    return { text: g.text, value: v, unit: g.unit, want: g.want, held, hold: g.hold || 0, limit: g.limit || 0, line: g.line || 0, share, lost, done: !lost && (g.hold ? held >= g.hold : ok(v)) };
+    return { text: g.text, value: v, unit: g.unit, want: g.want, held, hold: g.hold || 0, by: g.by || 0, line: g.line || 0, share, lost, done: !lost && (g.hold ? held >= g.hold : ok(v)) };
   };
 
   P.reset = function () { this.sim.reset(); this._begin(); this._emit('reset'); };

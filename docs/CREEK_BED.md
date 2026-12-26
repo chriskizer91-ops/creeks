@@ -16,8 +16,9 @@ ranch and the stream table (`docs/STREAM_TABLE.md`).
 | **Banks** | The current eats at the foot of a bank, hardest on the outside of a bend. Roots hold it, but only as deep as they reach: a bank taller than its roots is eaten from under them. | `bed`, `eats` |
 | **Falling in** | Ground too steep to stand slides down. Wet ground stands less steeply than dry, clay more steeply than loam, rooted ground more steeply than bare. | `bed`, `slump` |
 | **Stones from soil** | A little of every bank is stones. When the soil washes away the stones stay behind, and that is what new bars are made of. | `erode`, `eats` |
-| **Plants** | Plants are torn out when the ground goes from under them, and smothered when too much lands on top. Seeds sprout on bare, damp ground: willows low by the water, grass higher up. | `hurtPlants`, `sprout` |
-| **Stones from upstream** | The creek brings in as many stones at the top as it can carry. Turned off, it is like having a dam upstream: the water arrives hungry, and digs. | `u_feed` |
+| **Plants** | Plants are torn out when the ground goes from under them, and smothered when mud lands on them faster than they can grow through it (about 5 inches an hour) and too much piles up. A ploughed field is left alone, because the farmer sows it again. Seeds sprout on bare, damp ground: willows low by the water, grass higher up. | `hurtPlants`, `sprout` |
+| **Old mud** | On the ranch, last season's mud turns into soil: at once under the plough, slowly elsewhere. Mud lying on stones stays mud. | `season` |
+| **Stones from upstream** | The creek brings in as many stones at the top as it can carry, and keeps the top of the bed where it lay when the storm began. Turned off, it is like having a dam upstream: the water arrives hungry, and digs. | `u_feed` |
 
 Ground is only ever moved from one square to its neighbour, or in and out of the water, so none is made or lost.
 `node tools/creek-test.js balance` checks this with both ends closed.
@@ -55,7 +56,7 @@ hungry water digs. It cannot be trusted for how many feet a real bank will lose.
 - Bends slide and grow, but a loop pinching itself off (an oxbow) has not been seen in the tests.
 - Banks do not know about seepage, frost, or cattle on foot.
 
-## Three faults worth remembering
+## Faults worth remembering
 
 Each of these once broke the ground up into a checkerboard (every other square high, the ones between low) or bent the results. The tests watch for them.
 
@@ -65,6 +66,11 @@ Each of these once broke the ground up into a checkerboard (every other square h
   broke up by metres. Waves are now slowed, only there, to what the step can follow. (`creek-test pond`)
 - **Loaded dice.** Seeds sprouted on about 6% of the bare squares a year whatever chance was asked for, because the random numbers came out in sixteenths.
   They are whole-number dice now. (`creek-test tools`)
+- **Mud out of nowhere.** Heights are stored to about 4 thousandths of a millimetre. A thin sheet of water takes less than that in one step, so the ground stayed as it was
+  while the water filled with mud: more than half of the mud in a ranch storm had never been soil. The ground now changes in whole grains of that size, and dice
+  decide about the part of a grain left over. (`creek-test ranch`)
+- **Less water on big squares.** Water comes in through a small box at the top, and only squares whose middle lay in the box got any. With 2 m squares that was
+  71 to 91% of the flow. `sim.setSources` now makes up the difference, so the whole flow arrives on every size of square. (`creek-test ranch`)
 
 One more habit: the shaders do not read lists of numbers with a changing index (`tab()` in `sim.js` writes them as plain if-chains). Some phones get
 those lists wrong, and that is the suspected reason why the ground did not draw on the Pixel 7a in Low Water.

@@ -383,7 +383,7 @@
         // another visit is a different ranch: putting that back would swap the player's ranch for an old one.
         const sv = Creek.save, slot = sv ? (sv.current ? sv.current() : (sv.hasAuto() ? 'auto' : null)) : null;
         gl.getExtension('EXT_color_buffer_float');
-        if (Creek.Sim) Creek.Sim._shared = null;                               // the compiled shader programs died with the old context
+        if (Creek.Sim && Creek.Sim._progs) Creek.Sim._progs.delete(gl);        // the compiled shader programs died with the old context (gl itself stays the same object)
         game.renderer = new Creek.Renderer(gl); patchRenderer(game);
         if (game.resetGLState) game.resetGLState();
         game.sim = null;                                                       // its textures died with the old context (deleting them only makes the browser complain)

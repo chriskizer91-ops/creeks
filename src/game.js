@@ -45,10 +45,10 @@
     { id: 'storm', label: '🟠 Storm cuts',   lens: 4, toast: 'What the last storm did: red = cut away, blue = dropped. Watch it while a storm runs.',
       desc: 'What the last storm cut away (red) and dropped (blue). It changes while a storm runs.',
       legend: { title: 'Soil moved by the last storm', ramp: ['#b81a12', '#f39c4e', '#dcd6ca', '#79b6e8', '#144ea8'], left: 'cut away', right: 'dropped', note: 'Full colour is 1½ ft or more. Pale blue: where it flooded a foot deep or more.' } },
-    { id: 'bed',   label: '🪨 Creek bed',    lens: 5, toast: 'What lies on the creek bed: gold = gravel, dark = fresh mud, red = bare soil, pale blue = bare rock.',
-      desc: 'Where gravel and fresh mud lie, and where the creek is stripped bare.',
+    { id: 'bed',   label: '🪨 Creek bed',    lens: 5, toast: 'What lies on the creek bed: gold = gravel, dark = mud, red = bare soil, pale blue = bare rock.',
+      desc: 'Where gravel and mud lie, and where the creek is stripped bare.',
       legend: { title: 'What lies on the creek bed', ramp: ['#fae69e', '#edad3d', '#9e5c12'], left: 'thin gravel', right: '3 ft',
-        items: [['#5e5058', 'fresh mud'], ['#b5452e', 'bare soil, easy to cut'], ['#a8d6e6', 'bare limestone']] } }
+        items: [['#5e5058', 'mud'], ['#b5452e', 'bare soil, easy to cut'], ['#a8d6e6', 'bare limestone']] } }
   ];
 
   function Game(canvas) {
@@ -614,9 +614,9 @@
     return c;
   };
   /** What a storm did in the creek and the gullies: m3 of gravel and mud it dropped there (cells that ended with more than they had), m3 of
-      gravel it took from other spots, and m2 of bank it cut down by a foot or more (mainBank = Plum Creek alone). */
-  G.creekAfter = function (c, before, after, water) {
-    const sim = this.sim, L = sim.readLoose(), a = sim.dx * sim.dx, o = { gravelDropped: 0, gravelTaken: 0, mudDropped: 0, bankLost: 0, mainBankLost: 0 };
+      gravel it took from other spots, and m2 of bank it cut down by a foot or more (mainBank = Plum Creek alone). L = sim.readLoose() now. */
+  G.creekAfter = function (c, before, after, water, L) {
+    const a = this.sim.dx * this.sim.dx, o = { gravelDropped: 0, gravelTaken: 0, mudDropped: 0, bankLost: 0, mainBankLost: 0 };
     for (let q = 0; q < c.cell.length; q++) {
       const k = c.cell[q] * 4, dg = L[k] - c.gravel[q], dm = L[k + 1] + water[k + 1] - c.mud[q];       // (the mud still in the water settles where it stands)
       if (dg > 0) o.gravelDropped += dg * a; else o.gravelTaken -= dg * a;
@@ -632,13 +632,15 @@
     if (st.last && st.rec.t[st.rec.t.length - 1] < st.last.t) this.recordSample(st, st.last);       // always keep the very last point
     const sim = this.sim, dx = sim.dx, n = sim.nx * sim.ny, dx2 = dx * dx;
     const after = sim.readTerrain(), rec = sim.readRecord(), M = sim.readMoisture();
+    const c0 = st.creek0, L = c0 && this._guard('the creek bed after the storm', () => sim.readLoose()); let q = 0;       // q walks through the creek cells (they are in order)
     const per = this.fields.map(() => ({ lost: 0, gain: 0, infil: 0, n: 0, flood: 0 }));
     let lostAll = 0, infilVol = 0, flood = 0;
     for (let i = 0; i < n; i++) {
       const k = i * 4, dh = after[k] - st.before[k], fid = Math.round(M[k + 3]);
       infilVol += rec[k] * dx2;
       if (rec[k + 2] > 0.3) flood += dx2;
-      if (dh < -1e-4) { lostAll += -dh * dx2; if (fid) per[fid - 1].lost += -dh * dx2; }
+      const rolled = L && c0.cell[q] === i ? Math.max(0, c0.gravel[q++] - L[k]) : 0, lost = -dh - rolled;       // gravel that rolled to another spot is not soil
+      if (lost > 1e-4) { lostAll += lost * dx2; if (fid) per[fid - 1].lost += lost * dx2; }
       if (fid) { const p = per[fid - 1]; p.n++; p.infil += rec[k]; if (rec[k + 2] > 0.3) p.flood += dx2; }
     }
     const an = this.analyze(after);
@@ -649,7 +651,7 @@
       soilLost: lostAll, infilVol, soakShare: st.rainVol > 0 ? infilVol / st.rainVol : 0, floodHa: flood / 1e4,
       fields: per.map((p, i) => ({ id: i + 1, lostPerHa: this.fields[i].area ? p.lost / (this.fields[i].area / 1e4) : 0, infilMm: p.n ? p.infil / p.n * 1000 : 0, floodHa: p.flood / 1e4 })),
       an, somMean: this.meanSom(M), groundwater: this.groundwater,
-      creek: st.creek0 ? this._guard('the creek bed after the storm', () => this.creekAfter(st.creek0, st.before, after, sim.readWater())) || null : null,   // {gravelDropped, gravelTaken, mudDropped (m3), bankLost, mainBankLost (m2)}
+      creek: L ? this._guard('the creek bed after the storm', () => this.creekAfter(c0, st.before, after, sim.readWater(), L)) || null : null,   // {gravelDropped, gravelTaken, mudDropped (m3), bankLost, mainBankLost (m2)}
       series: thin(st.rec, 400)      // {t, rain, Qin, Qout, mudQ}: at most 400 points each, for graphs
     };
     this.lastStorm = res; this.analysis = an;

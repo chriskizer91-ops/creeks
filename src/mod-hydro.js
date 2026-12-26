@@ -398,7 +398,7 @@
     grew = put(secEls.creek, creekText()) || grew;
     const seen = {}; for (let i = 0; i < sec.n; i++) seen[sec.prof.cover[i]] = 1;
     grew = put(secEls.legend, Object.keys(seen).map(Number).sort((a, b) => a - b).map((k) => '<span class="hy-sw" style="background:' + COVER_COLORS[k] + '"></span>' + COVER_NAMES[k]).join(' ') +
-      (some(sec.prof.gravel, 0.02) ? ' <span class="hy-sw" style="background:#dcbf87"></span>Gravel' : '') + (some(sec.prof.mud, 0.01) ? ' <span class="hy-sw" style="background:#5b4a45"></span>Fresh mud' : '')) || grew;
+      (some(sec.prof.gravel, 0.02) ? ' <span class="hy-sw" style="background:#dcbf87"></span>Gravel' : '') + (some(sec.prof.mud, 0.01) ? ' <span class="hy-sw" style="background:#5b4a45"></span>Mud' : '')) || grew;
     secEls.ve.querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.v === sec.ve));
     if (sec.hover < 0 || sec.hover >= sec.n || !sec.pointing) restRead(); else readAt(sec.hover);     // (this redraws the chart)
     // the chart follows the water every few hundred ms in a storm: measure the screen again only when the words around it changed
@@ -540,7 +540,7 @@
     sec.hover = i;
     const stones = P.gravel ? P.gravel[i] : 0, mud = P.mud ? P.mud[i] : 0, soil = Math.max(0, P.h[i] - P.bed[i] - stones - mud), cv = P.cover[i], d = P.dist[i];
     const wet = P.depth[i] > 0.01 ? ' · water <b>' + cmin(P.depth[i]) + '</b> deep' + (P.speed && P.speed[i] > 0.05 ? ', ' + nf(P.speed[i] * FT, 1) + ' ft a second' : '') : '';
-    const loose = (mud >= 0.01 ? 'fresh mud <b>' + cmin(mud) + '</b> · ' : '') + (stones >= 0.02 ? 'gravel <b>' + cmin(stones) + '</b> · ' : '');
+    const loose = (mud >= 0.01 ? 'mud <b>' + cmin(mud) + '</b> · ' : '') + (stones >= 0.02 ? 'gravel <b>' + cmin(stones) + '</b> · ' : '');
     const what = (soil < 0.03 || loose) && cv === 0 ? '' : COVER_NAMES[cv] + (P.growth[i] > 0 && [1, 2, 3, 6, 7, 9].indexOf(cv) >= 0 ? ' (' + Math.round(P.growth[i] * 100) + '% grown)' : '') + ' · ';   // "bare soil" on no soil reads oddly
     secEls.read.innerHTML = '<b>' + mft(d) + '</b> along · ground <b>' + mft(P.h[i], 1) + '</b> high<br>' + what + loose + (soil < 0.03 ? (loose ? 'on limestone' : 'bare limestone') : 'soil <b>' + cmin(soil) + '</b> deep') + wet;
     // tell the map drawing code where the dot goes

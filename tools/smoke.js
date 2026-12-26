@@ -4,7 +4,7 @@
      root   folder to serve (default: the repo root). Point it at a git worktree or an export of any commit.
    Prints one PASS or FAIL line per check, then a total. Exit code 1 if anything failed.
    Set ONLY=<word> to run just the sections whose name contains it (free play, extension API,
-     storm controls, creek bed, example module, river scale, story opening, single file, missing module). The whole run takes many minutes in
+     storm controls, creek bed, saved ranch, example module, river scale, story opening, single file, missing module). The whole run takes many minutes in
      software graphics; one section takes one or two.
    Screenshots go to /tmp/creek-work/smoke/. Uses tools/testlib.js (level 3, short storms, never level 0/1).
    Checks that rely on the extension API (events, series...) are skipped with a note when the API is not there. */
@@ -409,8 +409,8 @@ async function stormControls() {
   } finally { await t.close(); }
 }
 
-/** Gravel, fresh mud and the banks on the ranch: the world starts with gravel in the creek, the Look tool, the slice, the "Creek bed" view and
-    the storm report tell about it, and a save keeps it (an old save without it still loads). */
+/** Gravel, mud and the banks on the ranch: the world starts with gravel in the creek, the Look tool, the slice, the "Creek bed" view and
+    the storm report tell about it, and a save keeps it. */
 async function creekBed() {
   const t = await T.open({ root, query: 'level=3&quick=1&free=1' + extra, viewport: { width: 640, height: 480 }, dir: DIR });
   try {
@@ -430,15 +430,25 @@ async function creekBed() {
       const s = game.sim, L = s.readLoose(); let k = 0; for (let i = 0; i < L.length; i += 4) if (L[i] > L[k]) k = i;       // the thickest bar
       const c = k / 4, x = (c % s.nx + 0.5) * s.dx, y = (Math.floor(c / s.nx) + 0.5) * s.dx, p = s.probe(x, y); window.__bar = { x, y };
       const a = s.sampleLine(x - 30, y, x + 30, y, 61);
-      return { gravel: p.gravel, lines: Creek.ui.groundLines(p), rock: Creek.ui.groundLines(Object.assign({}, p, { gravel: 0, freshMud: 0, h: p.bed })), mud: Creek.ui.groundLines(Object.assign({}, p, { freshMud: 0.076, h: p.h + 0.076 })), line: Math.max.apply(null, Array.from(a.gravel)) };
+      const box = document.getElementById('probe'), R = document.createRange(); Creek.ui.probe({ x: 10, y: 10, info: Object.assign({}, p, { h: 45.68 }) });      // the box is as wide on a phone as anywhere
+      R.selectNodeContents([...box.childNodes].find((n) => /^Ground/.test(n.textContent))); const rows = R.getClientRects().length; Creek.ui.probe(null);
+      return { rows, gravel: p.gravel, lines: Creek.ui.groundLines(p), rock: Creek.ui.groundLines(Object.assign({}, p, { gravel: 0, freshMud: 0, h: p.bed })), mud: Creek.ui.groundLines(Object.assign({}, p, { freshMud: 0.076, h: p.h + 0.076 })), line: Math.max.apply(null, Array.from(a.gravel)) };
     });
-    check('the Look tool says gravel bar, bare limestone and fresh mud in plain words', w.gravel > 0.3 && /^Gravel bar, .+ deep$/.test(w.lines[0]) && w.rock[0] === 'Bare limestone' && w.mud[0] === 'Fresh mud, 3 inches deep' && w.line > 0.2, w);
+    check('the Look tool gives the height in feet and metres, on one line and fine enough for the quarter-metre contour lines', w.rows === 1 && w.lines.some((l) => /^Ground \d+\.\d ft high \(\d+\.\d\d m\)$/.test(l)), w.lines);
+    check('the Look tool says gravel bar, bare limestone and mud in plain words', w.gravel > 0.3 && /^Gravel bar, .+ deep$/.test(w.lines[0]) && w.rock[0] === 'Bare limestone' && w.mud[0] === 'Mud, 3 inches deep' && w.line > 0.2, w);
     const ln = await t.eval(() => { game.setLens('bed'); const o = { lens: game.lens, legend: document.getElementById('legend') ? document.getElementById('legend').textContent : '' }; game.focusOn(window.__bar.x, window.__bar.y, 5); return o; });
     await t.frames(3); await t.shot('09-creek-bed-view');
     check('the "Creek bed" view draws and explains its colours', ln.lens === 5 && /gravel/.test(ln.legend) && /mud/.test(ln.legend) && t.errors.length === 0, ln);
     await t.eval(() => { game.setLens('map'); });
     // ---- a storm works on it, and the report says so
+    await t.eval(() => { game.once('stormStart', (st) => { window.__st = st; }); });
     let ok = true; try { await t.quickStorm(10, { timeout: 400000 }); } catch (e) { ok = String(e.message || e); }
+    const so = await t.eval(() => {                            // worked out again here, cell by cell: every drop in height, less the gravel that left the spot
+      const s = game.sim, T = s.readTerrain(), L = s.readLoose(), B = window.__st.before, c = window.__st.creek0, a = s.dx * s.dx, g0 = new Map(); c.cell.forEach((i, q) => g0.set(i, c.gravel[q]));
+      let all = 0, soil = 0; for (let i = 0, k = 0; k < T.length; i++, k += 4) { const d = B[k] - T[k]; if (d > 1e-4) all += d * a; const e = d - (g0.has(i) ? Math.max(0, g0.get(i) - L[k]) : 0); if (e > 1e-4) soil += e * a; }
+      const r = game.lastStorm; return { all, soil, said: r.soilLost, fields: r.fields.reduce((q, f, i) => q + f.lostPerHa * game.fields[i].area / 1e4, 0) };
+    });
+    check('"soil washed off" leaves out the gravel that only rolled along the bed, in the total and field by field', ok === true && so.all - so.soil > 10 && Math.abs(so.said - so.soil) < 1 && so.fields <= so.said + 1 && so.fields > so.said * 0.9, so);
     const st = await t.eval(() => { Creek.ui.report(game.lastStorm); return { creek: game.lastStorm.creek, text: [...document.querySelectorAll('.rrow')].map((r) => r.textContent).join(' | ') }; });
     check('a storm moves gravel and mud, and the report says how much', ok === true && st.creek && st.creek.gravelDropped > 10 && st.creek.gravelTaken > 10 && st.creek.mudDropped > 100 && st.creek.bankLost >= st.creek.mainBankLost && /Gravel dropped.*truckload.*Mud dropped.*truckload/.test(st.text) && /Bank washed away/.test(st.text), { ok, st });
     // ---- saves
@@ -451,15 +461,87 @@ async function creekBed() {
         s.applyTool(0, window.__bar.x, window.__bar.y, 14, 1, 0, 0); game.terrainChanged();                       // dig the bar away, then load
         o.dug = s.probe(window.__bar.x, window.__bar.y).gravel; o.loaded = (await Creek.save.load('slot3', { silent: true })).ok;
         const L1 = s.readLoose(); o.worst = 0; for (let i = 0; i < L0.length; i += 4) o.worst = Math.max(o.worst, Math.abs(L0[i] - L1[i]), Math.abs(L0[i + 1] - L1[i + 1]));
-        delete d.L; await new Promise((r) => { const tx = db.transaction(['data'], 'readwrite'); tx.objectStore('data').put(d, 'slot3'); tx.oncomplete = r; });      // now make it an old save
-        o.oldLoaded = (await Creek.save.load('slot3', { silent: true })).ok; const L2 = s.readLoose(), T = s.readTerrain(); o.oldGravel = 0; o.over = 0;
-        for (let i = 0; i < L2.length; i += 4) { o.oldGravel += L2[i] * s.dx * s.dx; if (L2[i] + L2[i + 1] > T[i] - T[i + 1] + 2e-3) o.over++; }
         await Creek.save.remove?.('slot3'); return o;
       });
       check('a save keeps the gravel and mud (to 3 mm) and stays small', sv.saved && sv.loaded && sv.worst <= 0.003 && sv.share < 0.25, sv);
-      check('an old save without the gravel layer still loads, with the gravel the ranch starts with', sv.oldLoaded && sv.oldGravel > 1000 && sv.over === 0, sv);
     }
     check('no errors in the creek bed checks', t.errors.length === 0, clean(t));
+  } finally { await t.close(); }
+}
+
+/** The starting land as the game made it before creek beds had gravel (commit 738b46f), built here from the history of this repository. null if that commit is not there. */
+function oldLand(dx) {
+  const vm = require('vm'), cp = require('child_process'), c = { console }; c.window = c; vm.createContext(c);
+  try { for (const f of ['config', 'world']) vm.runInContext(cp.execFileSync('git', ['-C', T.REPO, 'show', '738b46f:src/' + f + '.js'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }), c); } catch (e) { return null; }
+  const w = c.Creek.generateWorld(dx); return { T: Buffer.from(w.T.buffer).toString('base64'), M: Buffer.from(w.M.buffer).toString('base64') };
+}
+
+/** What must never be lost: the crop fields in a winter storm, a ranch saved by an older game, and the ranch after the browser took the graphics chip away. */
+async function savedRanch() {
+  const t = await T.open({ root, query: 'level=3&quick=1&free=1' + extra, viewport: { width: 480, height: 480 }, dir: DIR });
+  try {
+    if (!(await t.eval(() => !!(Creek.save && Creek.save.save && game.world.gravel)))) { note('this build has no saves or no gravel: skipped'); return; }
+    await t.eval(() => {
+      const open = () => new Promise((r) => { const q = indexedDB.open('creek-care', 1); q.onsuccess = () => r(q.result); });
+      window.__get = async (slot) => { const db = await open(), get = (s) => new Promise((r) => { const q = db.transaction([s]).objectStore(s).get(slot); q.onsuccess = () => r(q.result); }), o = { data: await get('data'), meta: await get('meta') }; db.close(); return o; };
+      window.__put = async (slot, o) => { const db = await open(); await new Promise((r) => { const tx = db.transaction(['data', 'meta'], 'readwrite'); tx.objectStore('data').put(o.data, slot); tx.objectStore('meta').put(o.meta, slot); tx.oncomplete = r; }); db.close(); };
+      window.__crop = () => { const A = game.sim.readTerrain(), M = game.sim.readMoisture(); let n = 0; for (let k = 0; k < A.length; k += 4) { const f = Math.round(M[k + 3]); if (f && game.fields[f - 1].use === 'till' && A[k + 2] === 9) n++; } return n; };
+      window.__top = (A) => { let m = 0; for (let k = 0; k < A.length; k += 4) m = Math.max(m, A[k]); return m; };
+    });
+    // ---- a storm in winter, when the ploughed fields wait for spring
+    const c0 = await t.eval(() => { game.advanceSeason(); game.advanceSeason(); return { season: game.season, crop: window.__crop() }; });
+    let ok = true; try { await t.quickStorm(10, { timeout: 400000 }); } catch (e) { ok = String(e.message || e); }
+    const c1 = await t.eval(() => { const crop = window.__crop(); game.advanceSeason(); game.advanceSeason(); return { crop, summer: window.__crop() }; });
+    check('a storm in winter leaves the ploughed fields crop fields', ok === true && c0.season === 'winter' && c0.crop > 10000 && c1.crop > c0.crop * 0.98 && c1.summer > c0.crop * 0.98, { ok, c0, c1 });
+    // ---- a ranch saved after such a storm in an older game: bare fields, and a hole the player dug in one of them
+    const df = await t.eval(async () => {
+      const g = game, s = g.sim; g.resetMap(); await Creek.save.save('slot3', { silent: true });
+      const rec = await window.__get('slot3'), A = new Float32Array(rec.data.T), M = new Float32Array(rec.data.M), f = g.fields.find((q) => q.name === 'East Ridge Field'), o = { hole: 0, holePlanted: 0, wrong: 0 }, hole = new Set(); o.before = window.__crop();
+      for (let k = 0; k < A.length; k += 4) {
+        const i = k / 4, x = (i % s.nx + 0.5) * s.dx, y = (Math.floor(i / s.nx) + 0.5) * s.dx, q = Math.round(M[k + 3]); if (!q || g.fields[q - 1].use !== 'till') continue;
+        if (Math.hypot(x - f.cx, y - f.cy) < 14) { A[k] -= 0.6; hole.add(k); } A[k + 2] = 0; A[k + 3] = 0;
+      }
+      const was = A.slice(); await window.__put('slot3', rec); const l = await Creek.save.load('slot3', { silent: true }); o.message = l.message; o.after = window.__crop(); o.hole = hole.size;
+      const B = s.readTerrain(); for (let k = 0; k < B.length; k += 4) { if (hole.has(k) && B[k + 2] !== 0) o.holePlanted++; if (B[k] !== was[k] || (B[k + 2] !== was[k + 2] && B[k + 2] !== 9)) o.wrong++; }
+      return o;
+    });
+    check('crop fields saved as bare ground are planted again on loading; a hole the player dug stays a hole', df.hole > 20 && df.after === df.before - df.hole && df.holePlanted === 0 && df.wrong === 0 && /planted again/.test(df.message), df);
+    // ---- a ranch saved before creek beds had gravel: as good as new, and with the player's own work still there
+    const old = oldLand(4);
+    if (!old) note('commit 738b46f is not in this copy of the repository: the check of old saves is skipped');
+    else {
+      const r = await t.eval(async (old) => {
+        const buf = (b) => { const s = atob(b), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }, s = game.sim, g = game.world.gravel, out = [];
+        game.resetMap(); await Creek.save.save('slot3', { silent: true }); const rec = await window.__get('slot3'); delete rec.data.L;
+        const p = game.world.meta.streams[0].pts; const q = p[Math.floor(p.length * 0.45)], cell = (x, y) => Math.floor(y / s.dx) * s.nx + Math.floor(x / s.dx), dam = cell(q[0], q[1]), cut = cell(q[0] + 14, q[1] + 40);
+        for (const worked of [false, true]) {
+          rec.data.T = buf(old.T); rec.data.M = buf(old.M); const T0 = new Float32Array(rec.data.T);
+          if (worked) { T0[dam * 4] += 0.9; T0[dam * 4 + 2] = 8; T0[dam * 4 + 3] = 1; T0[cut * 4] -= 0.5; T0[cut * 4 + 2] = 0; T0[cut * 4 + 3] = 0; }
+          await window.__put('slot3', rec); const ok = (await Creek.save.load('slot3', { silent: true })).ok, A = s.readTerrain(), L = s.readLoose(), I = s.initialT, o = { ok, moved: 0, worst: 0, gravelOff: 0, gravel: 0 };
+          for (let i = 0, k = 0; k < A.length; i++, k += 4) { const d = Math.abs(A[k] - I[k]); if (d > 1e-4 || A[k + 1] !== I[k + 1]) o.moved++; o.worst = Math.max(o.worst, d); if (Math.abs(L[k] - g[i]) > 1e-4) o.gravelOff++; o.gravel += L[k] * s.dx * s.dx; }
+          o.dam = [A[dam * 4] - I[dam * 4], A[dam * 4 + 2]]; o.cut = A[cut * 4] - I[cut * 4]; out.push(o);
+        }
+        await Creek.save.remove('slot3'); return out;
+      }, old);
+      check('an untouched ranch saved before creek beds had gravel comes back just like day one, gravel and all', r[0].ok && r[0].moved === 0 && r[0].gravelOff === 0 && r[0].gravel > 5000, r[0]);
+      check('one that was worked on keeps its dam and its cut, and nothing else has moved', r[1].ok && r[1].moved === 2 && r[1].dam[1] === 8 && Math.abs(r[1].dam[0] - 0.9) < 1e-3 && Math.abs(r[1].cut + 0.5) < 1e-3, r[1]);
+    }
+    // ---- the browser takes the graphics chip away and gives it back
+    const lo = await t.eval(async () => {
+      const wait = async (f, ms) => { const t0 = performance.now(); while (!f() && performance.now() - t0 < ms) await new Promise((r) => setTimeout(r, 100)); return !!f(); }, auto = async () => window.__top(new Float32Array((await window.__get('auto')).data.T));
+      const f = game.fields[0], pile = () => { const h = game.sim.probe(f.cx, f.cy).h; game.sim.applyTool(1, f.cx, f.cy, 10, 1, 0, 0); return () => game.sim.probe(f.cx, f.cy).h - h; };
+      Creek.save.delays.event = 200; game.resetMap(); await wait(() => !Creek.save.isBusy(), 10000); pile();           // (every pass used below has now been used before the loss: only those can be dead)
+      const o = { saved: (await Creek.save.save('auto', { silent: true })).ok, before: window.__top(game.sim.readTerrain()), sim: game.sim }, ext = game.gl.getExtension('WEBGL_lose_context');
+      ext.loseContext(); o.lost = await wait(() => !game.ready, 10000); await new Promise((r) => setTimeout(r, 300)); ext.restoreContext();
+      o.back = await wait(() => game.ready && game.sim && game.sim !== o.sim && !Creek.save.isBusy(), 60000); delete o.sim;
+      let n = 0; const off = game.on('saved', () => { n++; }), piled = pile(); game.advanceSeason(); o.piled = piled(); o.after = window.__top(game.sim.readTerrain()); o.autosaved = await wait(() => n > 0, 15000); off(); o.auto = await auto();
+      // and if the land ever does read back as nothing, the save that is there is worth more
+      const s = game.sim, Z = new Float32Array(s.nx * s.ny * 4); Z[400] = 1; s.restore(Z, null); const r = await Creek.save.save('auto', { silent: true }); o.refused = !r.ok && r.code; o.kept = await auto(); await Creek.save.remove('auto');
+      return o;
+    });
+    check('after the graphics chip was taken away and given back, tools and seasons work and the land and the autosave are whole', lo.saved && lo.lost && lo.back && lo.before > 40 && lo.piled > 0.5 && lo.piled < 1.1 && Math.abs(lo.after - lo.before) < 0.5 && lo.autosaved && Math.abs(lo.auto - lo.before) < 0.5, lo);
+    check('a land that reads back as nothing is not saved over a good one', lo.refused === 'blank' && Math.abs(lo.kept - lo.before) < 0.5, { refused: lo.refused, kept: lo.kept });
+    check('no errors in the saved ranch checks', t.errors.length === 0, clean(t));
   } finally { await t.close(); }
 }
 
@@ -624,7 +706,7 @@ async function singleFile() {
     pg.on('pageerror', (e) => errs.push(String(e)));
     await pg.goto('file://' + out + '?level=3&quick=1&free=1&tour=0', { waitUntil: 'load' });
     await pg.waitForFunction(() => window.game && window.game.ready, null, { timeout: 180000, polling: 200 });
-    const r = await pg.evaluate(() => { const sb = document.getElementById('stormbar').getBoundingClientRect(); return { mode: document.compatMode, charset: document.characterSet, width: innerWidth, storm: [Math.round(sb.width), Math.round(sb.height)], gravel: !!game.world.gravel && game.world.gravel.some((v) => v > 0.2) }; });
+    const r = await pg.evaluate(() => { const sb = document.getElementById('stormbar').getBoundingClientRect(); return { mode: document.compatMode, charset: document.characterSet, width: innerWidth, storm: [Math.round(sb.width), Math.round(sb.height)], gravel: !!game.world.gravel && game.world.gravel.some((v) => v > 0.2) && !!game.world.bedLift && game.world.bedLift.some((v) => v > 0.2) }; });
     check('single file opened from disk on a phone: standards mode, UTF-8, phone width, storm box shows', r.mode === 'CSS1Compat' && r.charset === 'UTF-8' && r.width === 390 && r.storm[0] > 60 && r.storm[1] > 20 && r.storm[1] < 300 && !errs.length, { r, errs });
     check('single file: its own copy of the land builder brings the gravel along', r.gravel, r.gravel);
   } finally { await b.close(); fs.rmSync(path.dirname(out), { recursive: true, force: true }); }
@@ -642,7 +724,7 @@ async function missingModule() {
 (async () => {
   console.log('Smoke test: ' + root + (extra ? '  (query +' + extra + ')' : ''));
   const only = process.env.ONLY ? process.env.ONLY.toLowerCase() : '';      // ONLY=api runs just the sections whose name contains "api"
-  for (const [name, fn] of [['free play', freePlay], ['extension API', apiChecks], ['storm controls', stormControls], ['creek bed', creekBed], ['example module', exampleChecks], ['river scale', riverScale], ['story opening', storyOpening], ['single file', singleFile], ['missing module', missingModule]]) {
+  for (const [name, fn] of [['free play', freePlay], ['extension API', apiChecks], ['storm controls', stormControls], ['creek bed', creekBed], ['saved ranch', savedRanch], ['example module', exampleChecks], ['river scale', riverScale], ['story opening', storyOpening], ['single file', singleFile], ['missing module', missingModule]]) {
     if (only && name.toLowerCase().indexOf(only) < 0) continue;
     try { await fn(); } catch (e) { check(name + ' ran to the end', false, String(e && e.stack || e).split('\n').slice(0, 4).join(' | ')); }
   }

@@ -27,7 +27,7 @@
   // px = most picture dots per CSS dot; ss = prep dots per metre; shadow = size of the shadow map; tris = land triangles to aim for;
   // tuft = grass clumps across the window; every = land pictures renewed every n frames; shEvery = the same for shadows
   const QUALITY = {
-    low:  { px: 1.65, maxPx: 1.25e6, ss: 1.5, shadow: 1024, taps: 4, tris: 110e3, tuft: 80, peb: 56, every: 2, shEvery: 12, trees: 300, shrubs: 900, far: 170, fine: 0 },
+    low:  { px: 1.65, maxPx: 1.25e6, ss: 1.5, shadow: 1024, taps: 4, tris: 110e3, tuft: 80, peb: 56, every: 2, shEvery: 12, trees: 450, shrubs: 900, far: 170, fine: 0 },
     high: { px: 2.0, maxPx: 3.4e6, ss: 2, shadow: 2048, taps: 8, tris: 300e3, tuft: 112, peb: 64, every: 1, shEvery: 4, trees: 600, shrubs: 2600, far: 420, fine: 1 }
   };
 
@@ -755,7 +755,8 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy)*2, mx = ivec2(uN.xy)-1; ivec2 b = 
     for (const w of this.wi) { const k = cell(w.x, w.y); w.to = D.cov[k] === 6 ? 0.18 + 0.82 * D.gro[k] : 0; if (all) w.now = w.to; }
     // rocks of a log and rock step
     const r = []; for (let k = 0; k < D.cov.length && r.length < 2380; k++) if (D.cov[k] === 8) { const i = k % D.nx, j = (k / D.nx) | 0; for (let e = 0; e < (D.dx > 1.5 ? 4 : 1); e++) r.push((i + 0.2 + 0.6 * hash(i, j, 21 + e)) * D.dx, (j + 0.2 + 0.6 * hash(i, j, 31 + e)) * D.dx, 0.30 + 0.38 * hash(i, j, 41 + e), hash(i, j, 51 + e)); }
-    this.rocks = r.length / 4; if (this.rocks) { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.S.rockB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(r)); const l = this._logs(); this.logs = l.length / 8; gl.bindBuffer(gl.ARRAY_BUFFER, this.S.logB); if (l.length) gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(l)); gl.bindBuffer(gl.ARRAY_BUFFER, null); }
+    const had = this.stepKey; this.rocks = r.length / 4; this.stepKey = this.rocks; if (this.rocks) { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.S.rockB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(r)); const l = this._logs(); this.logs = l.length / 8; for (let k = 4; k < l.length; k += 8) this.stepKey += ' ' + l[k].toFixed(1); gl.bindBuffer(gl.ARRAY_BUFFER, this.S.logB); if (l.length) gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(l)); gl.bindBuffer(gl.ARRAY_BUFFER, null); }
+    if (this.stepKey !== had) this.landNew = true;             // a log came, went or was raised: it needs its shadow, also while the table is paused
   };
   /** The logs of the log steps: every run of step squares gets one trunk along it, a crooked run gets several. */
   V._logs = function () {
@@ -800,7 +801,8 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy)*2, mx = ivec2(uN.xy)-1; ivec2 b = 
     const vis = []; for (const t of this.tr) { if (t.now < 0.04) continue; const x = t.x - this.W / 2, z = t.y - this.H / 2; if (!seen(x, this._floor(z) + 6, z, 13)) continue; t.near = eye ? Math.hypot(x - eye[0], eye[1], z - eye[2]) < q.far : nearAll; vis.push(t); }
     for (let k = 0; k < 4; k++) for (let d = 0; d < 2; d++) { const a = n; for (const t of vis) if (t.kind === k && (t.near ? 1 : 0) === d && n < q.trees) put(t, t.s * t.now, t.leaf, t.tall); out.t[k][d] = [a, n - a]; }
     const ws = []; for (const w of this.wi) { if (w.now < 0.03) continue; const x = w.x - this.W / 2, z = w.y - this.H / 2; if (!seen(x, this._floor(z), z, 6)) continue; w.near = eye ? Math.hypot(x - eye[0], eye[1], z - eye[2]) < q.far * 0.5 : false; ws.push(w); }
-    const every = Math.max(1, ws.length / q.shrubs); for (let d = 0; d < 2; d++) { const a = n; for (let i = 0; i < ws.length; i += every) { const w = ws[i | 0]; if ((w.near ? 1 : 0) === d && n < 3200) put(w, w.s * w.now * 1.15, 1, 1); } out.w[d] = [a, n - a]; }
+    // too many bushes in view: each one's own number says whether it is drawn, so the same ones stay while the view moves (counting them off made them swap places)
+    const keep = q.shrubs / Math.max(1, ws.length); for (let d = 0; d < 2; d++) { const a = n; for (const w of ws) if (w.id <= keep && (w.near ? 1 : 0) === d && n < 3200) put(w, w.s * w.now * 1.15, 1, 1); out.w[d] = [a, n - a]; }
     gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, A, 0, n * 12); gl.bindBuffer(gl.ARRAY_BUFFER, null); return out;
   };
   V._many = function (m, range, tris) {                // draw plants [first, count] with mesh m
@@ -880,7 +882,8 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy)*2, mx = ivec2(uN.xy)-1; ivec2 b = 
     if (lens === 0) {
       const g = this._gather(S.inst, pl, E.e, false); this._use('tree', all); for (let k = 0; k < 4; k++) for (let d = 0; d < 2; d++) this._many(S.trees[k][d], g.t[k][d]); for (let d = 0; d < 2; d++) this._many(S.willow[d], g.w[d]);
       this._use('grass', all); gl.bindVertexArray(S.grass.v); for (const w of this._window(E, q.tuft, 0.42, 3.4, 1.05)) { this._set(w); gl.drawElementsInstanced(gl.TRIANGLES, S.grass.n, gl.UNSIGNED_SHORT, 0, q.tuft * q.tuft); this.tris += S.grass.n / 3 * q.tuft * q.tuft; }
-      if (this.cam.dist < 260) { this._use('stone', all); gl.bindVertexArray(S.stone.v); const l = this._window(E, q.peb, 0.55, 1.1, 1), w = l[l.length > 1 ? l.length - 2 : 0], s = smooth(260, 170, this.cam.dist); w.uGk[0] = s; this._set(w); gl.drawArraysInstanced(gl.TRIANGLES, 0, S.stone.n, q.peb * q.peb); this.tris += S.stone.n / 3 * q.peb * q.peb; }
+      if (this.cam.dist < 260) { this._use('stone', all); gl.bindVertexArray(S.stone.v); const w = this._window(E, q.peb, 0.55, 1.1, 1).find((g) => g.uGw[2] < 2.5), s = smooth(260, 170, this.cam.dist);      // the wider of the two close windows, not the one over the whole block: its stones are giants
+        w.uGk[0] = s; this._set(w); gl.drawArraysInstanced(gl.TRIANGLES, 0, S.stone.n, q.peb * q.peb); this.tris += S.stone.n / 3 * q.peb * q.peb; }
     }
     if (this.rocks) { this._use('rock', all); gl.bindVertexArray(S.rock.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, S.rock.n, this.rocks); this._use('log', all); gl.bindVertexArray(S.log.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, S.log.n, this.logs); }
     this._use('table', all); gl.bindVertexArray(S.none); if (E.e[1] > this.base) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

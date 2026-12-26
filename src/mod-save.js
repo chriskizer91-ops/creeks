@@ -19,6 +19,7 @@
     damaged: 'That save looks broken, so it was not opened. Your ranch is just as you left it.',
     version: 'That save is from a different version of the game, so it cannot be opened here.',
     empty: 'There is nothing saved there yet.',
+    blank: 'The land could not be read just now, so nothing was saved. Your last save is still there: reload the game to get your ranch back.',
     generic: 'Something went wrong while saving. The game is fine. Try again in a moment.'
   };
   let game = null, ui = null;
@@ -156,7 +157,7 @@
     }
     return Uint16Array.from(out).buffer;
   }
-  /** Back to four numbers a cell, as sim.restore wants them. null if there is nothing usable (an old save). */
+  /** Back to four numbers a cell, as sim.restore wants them. null if it cannot be read. */
   function unpackLoose(buf, n) {
     if (!(buf instanceof ArrayBuffer) || buf.byteLength % 6) return null;
     const a = new Uint16Array(buf), L = new Float32Array(n * 4); let at = 0;
@@ -168,12 +169,33 @@
     return L;
   }
 
-  /** For a save from before creek beds had gravel: the gravel the ranch starts with, as much of it as fits between that land and its rock. */
-  function firstLoose(T, gravel) {
-    const n = T.length / 4, L = new Float32Array(n * 4);
-    if (gravel && gravel.length === n) for (let i = 0; i < n; i++) if (gravel[i] > 0 && T[i * 4 + 2] === C.COVER.BARE) L[i * 4] = Math.max(0, Math.min(gravel[i], T[i * 4] - T[i * 4 + 1]));
+  /** For a save from before creek beds had gravel: bring its creek bed (in T) over to the new one, and give back its loose layer. Every cell goes up or
+      down by as much as laying the bars and pools changed the starting land there (world.bedLift), the limestone goes to where it lies now, and the
+      gravel the ranch starts with is put in, as much of it as fits. An untouched old ranch is then just like day one; cuts, dams and mud stay. */
+  function newBed(T, world) {
+    const n = T.length / 4, L = new Float32Array(n * 4), g = world.gravel, up = world.bedLift;
+    if (!g || !up) return L;
+    for (let i = 0, k = 0; i < n; i++, k += 4) {
+      if (!g[i] && !up[i]) continue;
+      T[k] += up[i]; T[k + 1] = Math.min(world.T[k + 1], T[k]);
+      if (T[k + 2] === C.COVER.BARE) L[k] = Math.min(g[i], T[k] - T[k + 1]);
+    }
     return L;
   }
+  /** Winter storms used to turn ploughed fields into bare ground for good. A crop field with more bare ground than crop is planted again, as its
+      farmer would. Only ground within 15 cm of its day-one height: a gully, and what the player dug or piled up, stays as it is. Changes T; says if it did. */
+  function replant(T, M, world, fields, growth) {
+    const D = world.T, n = T.length, bare = fields.map(() => 0), crop = fields.map(() => 0), BARE = C.COVER.BARE, CROP = C.COVER.CROP; let any = false;
+    const farmed = (k) => { const f = Math.round(M[k + 3]), u = f > 0 && fields[f - 1] && C.uses[fields[f - 1].use]; return u && u.cover === CROP ? f : 0; };
+    for (let k = 0; k < n; k += 4) { const c = T[k + 2]; if (c !== BARE && c !== CROP) continue; const f = farmed(k); if (f) (c === BARE ? bare : crop)[f - 1]++; }
+    if (bare.some((b, i) => b > crop[i])) for (let k = 0; k < n; k += 4) {
+      if (T[k + 2] !== BARE || Math.abs(T[k] - D[k]) > 0.15) continue;
+      const f = farmed(k); if (f && bare[f - 1] > crop[f - 1]) { T[k + 2] = CROP; T[k + 3] = growth; any = true; }
+    }
+    return any;
+  }
+  /** More than half of the land without a height (0, or not a number)? The ranch stands 26 to 46 m high, so then the graphics chip gave back nothing: that is no ranch. */
+  function blankLand(T) { let none = 0; for (let k = 0; k < T.length; k += 4) if (!T[k] || !isFinite(T[k])) none++; return none > T.length / 8; }
 
   // ---------------------------------------------------------------- building a save
   /** Module state from game.registerState, one module at a time: a module whose state cannot be written as JSON is left out alone
@@ -232,7 +254,7 @@
       let thumb = null; try { thumb = game.snapshot(240); } catch (e) { /* a save without a picture is still a save */ }
       if (Creek.perf && Creek.perf.wake) Creek.perf.wake(300);              // the picture borrowed the map for the thumbnail: draw the map again at once, even while resting
       const T = game.sim.readTerrain(), M = game.sim.readMoisture(), L = packLoose(game.sim.readLoose()), state = buildState(), gen = ranchGen;
-      stop();
+      stop(); if (blankLand(T)) throw fe('blank', MSG.blank);              // the older save is worth more than this
       const meta = { version: VERSION, time: Date.now(), level: game.level, year: game.year, season: game.season, cash: Math.round(game.cash), mode: ui.mode, thumb, bytes: T.byteLength + M.byteLength + L.byteLength };
       rep.say('Checking there is room…', 0.3); if (!o.fast) await tick();
       const old = index[slot];
@@ -263,12 +285,13 @@
     if (m.level < 0 || m.level >= C.levels.length || m.level % 1 !== 0) throw fe('damaged', MSG.damaged);
     const dx = C.levels[m.level], bytes = Math.round(C.mapW / dx) * Math.round(C.mapH / dx) * 16;
     if (!(d.T instanceof ArrayBuffer) || !(d.M instanceof ArrayBuffer) || d.T.byteLength !== bytes || d.M.byteLength !== bytes) throw fe('damaged', MSG.damaged);
+    if (blankLand(new Float32Array(d.T))) throw fe('damaged', MSG.damaged);      // (written after the graphics chip went away, before saves were checked for it)
     const s = d.state;
     if (!s || typeof s !== 'object' || !Array.isArray(s.uses) || Creek.SEASONS.indexOf(s.season) < 0) throw fe('damaged', MSG.damaged);
     if (s.mapW !== undefined && (s.mapW !== C.mapW || s.mapH !== C.mapH)) throw fe('version', MSG.version);
     if (game.fields && s.uses.length !== game.fields.length) throw fe('version', MSG.version);
     if (!isFinite(s.cash) || !isFinite(s.year) || s.year < 1) throw fe('damaged', MSG.damaged);
-    return { meta: m, T: d.T, M: d.M, L: unpackLoose(d.L, bytes / 16), s };
+    return { meta: m, T: d.T, M: d.M, L: d.L ? unpackLoose(d.L, bytes / 16) || new Float32Array(bytes / 4) : null, s };      // null = a save from before creek beds had gravel
   }
 
   function load(slot, opts) {
@@ -331,14 +354,15 @@
     game.stormHistory = hist; game.lastStorm = s.lastStorm ? (hist.length ? hist[hist.length - 1] : s.lastStorm) : null; game.baseline = s.baseline || null;
     game.analysis = null; game.undoState = null; game.upstreamFactor = num(s.upstreamFactor, 1);
     const onR = sim.onRestore; sim.onRestore = null;                       // one "terrain" event at the very end instead of one now
-    const T = new Float32Array(rec.T);
-    try { sim.restore(T, new Float32Array(rec.M), rec.L || firstLoose(T, game.world.gravel)); } finally { sim.onRestore = onR; }
+    const T = new Float32Array(rec.T), M = new Float32Array(rec.M), L = rec.L || newBed(T, game.world);
+    const replanted = replant(T, M, game.world, game.fields, C.seasons[game.season].cropTill);
+    try { sim.restore(T, M, L); } finally { sim.onRestore = onR; }
     game.applyState(s.modules);                                              // module state registered with game.registerState
     const handled = runExtraLoad(s.extra, { slot, meta: rec.meta });
-    let note = '';
+    let note = replanted ? 'Crop fields that lay bare are planted again.' : '';
     if (!handled) {
       freePlay();
-      if (rec.meta.mode === 'story') note = 'The story is not remembered yet, so you carry on in free play.';
+      if (rec.meta.mode === 'story') note = 'The story is not remembered yet, so you carry on in free play.' + (note ? ' ' + note : '');
     }
     // tool choices (after the game mode is set up, because a story step can lock tools)
     if (s.optIdx && typeof s.optIdx === 'object') Object.keys(s.optIdx).forEach((k) => { if (typeof s.optIdx[k] === 'number') game.optIdx[k] = s.optIdx[k]; });
@@ -392,6 +416,7 @@
     if (r.ok) { if (changes === mark) dirty = false; }                        // a change made while it was writing is not in it: keep it for the next one
     else if (r.code === 'busy' || r.code === 'notready') { if (why !== 'hidden') schedule(3000); }   // a save or load was running, or the land was being rebuilt: try again soon
     else if (r.code === 'nodb') autoOff = true;
+    else if (r.code === 'blank') ui.toast(r.message);
     else if (r.code === 'quota' && Date.now() - quotaToldAt > 600000) { quotaToldAt = Date.now(); ui.toast('The ranch could not be saved automatically: this device is full.'); }
   }
 

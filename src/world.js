@@ -3,6 +3,7 @@
      T = [ surface height (m), limestone height (m), cover type, growth 0..1 ]
      M = [ soil moisture, soil type (0 clay / 1 loam), organic matter 0..1, field number (0 = none) ]
      gravel = metres of loose stones lying on top, one number per cell (it is already counted in the surface height)
+     bedLift = how much laying those stones raised (bars) or lowered (pools) the ground, one number per cell; old saves need it (mod-save.js)
    plus `meta`: the creeks, the fields, the farmstead, where upstream water arrives.
    Any renderer (the flat map now, a 3D view later) can read the same arrays.
 
@@ -206,7 +207,7 @@
   const SEED_X = Float64Array.from(FIELD_SEEDS.map(f => f[1])), SEED_Y = Float64Array.from(FIELD_SEEDS.map(f => f[2]));
   const SOM_BASE = { till: 0.20, notill: 0.35, prairie: 0.55, pasture_cont: 0.25, pasture_rot: 0.4, woods: 0.6, wild: 0.30 };
 
-  /** Build rows j0..j1-1 of the world. Returns slabs of T, M and gravel plus per-field sums. */
+  /** Build rows j0..j1-1 of the world. Returns slabs of T, M, gravel and bedLift plus per-field sums. */
   function generateSlab(dx, j0, j1) {
     const P = prepare(dx), { nx, ny, streams, farm, padW, padH, rects, fields, corrMainId, corrTribIds, cellStream, R1, fz0 } = P;
     const hj0 = Math.max(0, j0 - 1), hj1 = Math.min(ny, j1 + 1), hrows = hj1 - hj0;
@@ -216,7 +217,7 @@
       cellStream(i, j); const c = (j - hj0) * nx + i;
       zA[c] = R1.z; zb[c] = R1.bz; wg[c] = R1.wgt; dm[c] = R1.dm; bdA[c] = R1.bd; carveA[c] = R1.carve; bkA[c] = R1.bk; tnA[c] = R1.tn;
     }
-    const rows = j1 - j0, T = new Float32Array(rows * nx * 4), M = new Float32Array(rows * nx * 4), gravel = new Float32Array(rows * nx);
+    const rows = j1 - j0, T = new Float32Array(rows * nx * 4), M = new Float32Array(rows * nx * 4), gravel = new Float32Array(rows * nx), bedLift = new Float32Array(rows * nx);
     const barAt = barSides(streams[0].line), BED = 0.28, near = {};          // BED = how far under the creek bed the limestone lies (m)
     const sums = fields.map(() => ({ n: 0, x: 0, y: 0 }));
     const inRect = (r, x, y) => x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
@@ -241,7 +242,7 @@
       if (B > z) B = z;
 
       // loose stones: bars and pools along the main creek (thin over the limestone in the pools), a patchy skin in the gullies
-      let gr = 0;
+      let gr = 0; const z0 = z;
       if (bkA[c] === 0 && bd < st.wbed + 2.5) {
         nearestSide(st.line, x, y, near);
         const side = barAt(near.arc), u = near.off / st.wbed * (side < 0 ? -1 : 1), k = Math.abs(side);          // u: -1 foot of the far bank .. 1 foot of the bank the bar lies on
@@ -285,12 +286,12 @@
       if ((onR1 || onR2) && !inChan) { cover = CV.ROAD; growth = 1; }
       if (!rect && cover !== CV.ROAD) { const wx = x - (farm.x + 62), wy = y - (farm.y - 5); if (wx * wx + wy * wy < 400 && nz2 > 0.3) { cover = CV.TREE; growth = 1; som = 0.5; } }
 
-      gravel[k4 / 4] = rect ? 0 : gr;
+      gravel[k4 / 4] = rect ? 0 : gr; bedLift[k4 / 4] = rect ? 0 : Math.fround(z) - Math.fround(z0);
       T[k4] = z; T[k4 + 1] = Math.min(B, z); T[k4 + 2] = cover; T[k4 + 3] = growth;
       M[k4] = 0.1; M[k4 + 1] = soil; M[k4 + 2] = clamp(som + (nz - 0.5) * 0.1, 0.03, 0.9); M[k4 + 3] = (cover === CV.ROOF || cover === CV.ROAD) ? 0 : fid;
       if (fid && cover !== CV.ROOF && cover !== CV.ROAD) { const s = sums[fid - 1]; s.n++; s.x += x; s.y += y; }
     }
-    return { j0, j1, nx, T, M, gravel, sums };
+    return { j0, j1, nx, T, M, gravel, bedLift, sums };
   }
 
   /** The facts about the land that are not per-cell numbers. `sumsList` = per-field sums from every slab. */
@@ -326,13 +327,13 @@
   function joinSlabs(dx, slabs) {
     const nx = Math.round(W / dx), ny = Math.round(H / dx);
     slabs.sort((a, b) => a.j0 - b.j0);
-    let T, M, gravel;
-    if (slabs.length === 1) { T = slabs[0].T; M = slabs[0].M; gravel = slabs[0].gravel; }
+    let T, M, gravel, bedLift;
+    if (slabs.length === 1) { T = slabs[0].T; M = slabs[0].M; gravel = slabs[0].gravel; bedLift = slabs[0].bedLift; }
     else {
-      T = new Float32Array(nx * ny * 4); M = new Float32Array(nx * ny * 4); gravel = new Float32Array(nx * ny);
-      slabs.forEach(s => { T.set(s.T, s.j0 * nx * 4); M.set(s.M, s.j0 * nx * 4); gravel.set(s.gravel, s.j0 * nx); });
+      T = new Float32Array(nx * ny * 4); M = new Float32Array(nx * ny * 4); gravel = new Float32Array(nx * ny); bedLift = new Float32Array(nx * ny);
+      slabs.forEach(s => { T.set(s.T, s.j0 * nx * 4); M.set(s.M, s.j0 * nx * 4); gravel.set(s.gravel, s.j0 * nx); bedLift.set(s.bedLift, s.j0 * nx); });
     }
-    return { nx, ny, dx, T, M, gravel, meta: buildMeta(dx, slabs.map(s => s.sums)) };
+    return { nx, ny, dx, T, M, gravel, bedLift, meta: buildMeta(dx, slabs.map(s => s.sums)) };
   }
 
   function generateWorld(dx) {

@@ -27,8 +27,8 @@
       task: (g) => 'Let it wander until it has built ' + (g ? fmt(g.want) + ' square feet of ' : '') + 'new land inside its bends.',
       tip: 'Floods do the work here. Wild weather or a big flood speeds it up, and willow helps hold the new ground.' },
     { id: 'ditch', name: 'The straight ditch', shows: 'A creek that was straightened long ago. It is deep and narrow, so floods stay trapped inside it and dig.',
-      task: (g) => g ? 'Bring the banks down to ' + fmt(g.want) + ' feet, from the bed to the top, and keep them there ' + g.hold + ' years.' + (landLimit(g) ? ' Be quick: the task is lost once the creek has taken ' + landLimit(g) + ' square feet of land from its banks.' : '') : 'Give floods room to spread again, so the creek stops digging.',
-      tip: 'Log steps and gravel lift the bed. Or dig a low, wide shelf beside the creek, so floods have room to spread.' },
+      task: (g) => g ? 'Bring the banks down to ' + fmt(g.want) + ' feet, from the bed to the top, and keep them there ' + g.hold + ' years. You have ' + g.by + ' years in all.' : 'Give floods room to spread again, so the creek stops digging.',
+      tip: 'Log steps and gravel lift the bed. Once mud has filled in behind a step, put another log on top. Or dig a low, wide shelf beside the creek, so floods have room to spread.' },
     { id: 'step', name: 'The creeping step', shows: 'The creek below has cut down and left a step in the bed. Flood by flood, the step eats its way upstream.',
       task: (g) => 'Keep the step from digging its way past the dashed line' + (g ? ' for ' + fmt(g.want) + ' years.' : '.'),
       tip: 'Set log steps across the bed a little above the drop. They hold the bed up where the water falls.' },
@@ -36,8 +36,6 @@
       task: (g) => 'Get the water into one channel and keep it ' + (g ? 'that way for ' + g.hold + ' years.' : 'there.'),
       tip: 'Plant willow and grass on both sides of the widest stream, and block the small ones with Pile.' }
   ];
-  /** The ditch has a limit on how much land may be lost. */
-  const landLimit = (g) => g.limit ? fmt(g.limit) : '';
   const reach = (id) => REACHES.find((r) => r.id === id) || REACHES[0];
   const TOOLS = [
     { id: 'look', label: 'Look', help: 'Drag to turn the view. Tap the ground to read it.' },
@@ -46,7 +44,7 @@
     { id: 'gravel', label: 'Gravel', size: 1, help: 'Hold and drag to lay gravel. It shields the bed until a flood is strong enough to roll it.' },
     { id: 'willow', label: 'Willow', size: 1, help: 'Drag along a bank to plant willow. Roots hold a bank only as deep as they reach.' },
     { id: 'grass', label: 'Grass', size: 1, help: 'Drag to sow native grass. It grows a little every year.' },
-    { id: 'step', label: 'Log step', help: 'Tap the creek bed and a log step goes in from bank to bank. Or drag your own line.' }
+    { id: 'step', label: 'Log step', help: 'Tap the creek bed and a log step goes in from bank to bank. Or drag your own line. Tap a step again to put another log on top.' }
   ];
   const SIZES = [{ ft: 10, name: 'Small' }, { ft: 25, name: 'Medium' }, { ft: 50, name: 'Large' }];
   const SPEEDS = [{ id: 'slow', label: 'Slow', secs: 60, least: 1, say: 'About a minute for a year, so you can watch one flood.' }, { id: 'normal', label: 'Normal', secs: 12, least: 3, say: 'About twelve seconds for a year.' },
@@ -87,7 +85,7 @@
   const S = {
     open: false, built: false, run: null, view: null, gl: null, canvas: null, flat: false, lost: false, busy: false, raf: 0, last: 0, ema: 16, nMax: 4, debt: 0, time: 0, drawn: 0, touched: 0,
     id: 'bends', dx: 0, play: true, speed: 'normal', set: Object.assign({}, DEFAULTS), tool: 'look', size: 1, lens: 'land', moved: false, sharp: 1, slowFor: 0,
-    cut: { on: false, y: 180, x: 120, half: 30, z0: 0, z1: 1, at: 0 }, panel: null, notes: [], told: {}, news: 0, hand: 0, hands: [], used: {}, m: null, m0: null, measured: 0, cost: 5, worst: 1, dry: null,
+    cut: { on: false, y: 180, x: 120, half: 30, z0: 0, z1: 1, at: 0 }, panel: null, notes: [], told: {}, news: 0, hand: 0, hands: [], line: 0, sure: false, m: null, m0: null, measured: 0, cost: 5, worst: 1, dry: null,
     year: new Float32Array(120), pointers: new Map(), stroke: null, hover: null, card: null, toasts: [], storm: null, el: {}, w: 1, h: 1
   };
   let game = null, ui = null, prevGate = null;
@@ -145,8 +143,8 @@
       }
       resetGL(); if (!S.dx) S.dx = pickSize();
       if (S.run) S.run.dispose();
-      const run = S.run = new Creek.BenchRun(S.gl, id, { dx: S.dx, seed: 1 + Math.floor(Math.random() * 9999) });
-      S.id = run.id; save('reach', S.id); Object.assign(run.settings, S.set);
+      const run = S.run = new Creek.BenchRun(S.gl, id, { dx: S.dx, seed: 1 + Math.floor(Math.random() * 9999), settings: S.set });       // with the weather, so that the very first flood follows it too
+      S.id = run.id; save('reach', S.id);
       run.on('year', onYear).on('flood', onFlood).on('goal', () => finish('won')).on('reset', fresh);
       fresh();
       if (S.view && !S.flat) { try { S.view.setRun(run); } catch (e) { viewTripped(e); } } else makeView();
@@ -163,8 +161,8 @@
   }
   /** Year 0: forget everything the last creek did. */
   function fresh() {
-    S.notes = []; S.told = {}; S.news = 0; S.hand = 0; S.hands = []; S.used = {}; S.card = null; S.toasts = []; S.debt = 0; S.worst = 1; S.dry = null; S.year.fill(0); S.stroke = null; S.fast0 = 0;
-    S.m = S.m0 = S.run.measure(); S.measured = performance.now(); if (!S.set.stones) S.dry = { year: 0, bed: 0 };
+    S.notes = []; S.told = {}; S.news = 0; S.hand = 0; S.hands = []; S.sure = false; S.card = null; S.toasts = []; S.debt = 0; S.worst = 1; S.dry = null; S.year.fill(0); S.stroke = null; S.fast0 = 0;
+    S.m = S.m0 = S.run.measure(); S.line = S.run.goal().line; S.measured = performance.now(); if (!S.set.stones) S.dry = { year: 0, bed: 0, all: 0 };
     if (S.built) { hideToast(); renderAll(); }
   }
   function startOver() { if (!S.run) return; closePanel(); S.run.reset(); renderAll(); say('Year 0 again. The creek is as you found it.'); }
@@ -177,7 +175,7 @@
   function viewTripped(e) {
     console.warn('[creek] the 3D stream table tripped, so the flat map takes over:', e);
     S.noView = true; try { S.view.dispose(); } catch (e2) { /* it is going away anyway */ }
-    makeView(); layout();
+    makeView(); S.moved = false; layout();                         // a new view knows nothing of where the player had moved the old one
   }
 
   // ------------------------------------------------------------------------------------------------ the loop
@@ -216,7 +214,7 @@
   function draw(dt, still) {
     S.time += dt; if (still) dt = 0;                                // resting frames are slow on purpose: the view must not take that for a weak chip
     const run = S.run, t = TOOLS.find((q) => q.id === S.tool), h = S.stroke && S.stroke.at ? S.stroke.at : S.hover && t.id !== 'look' ? pick(S.hover.x, S.hover.y) : null;
-    const st = { time: S.time, dt, lens: S.lens, brush: { x: h ? h.x : 0, y: h ? h.y : 0, r: t.size ? brushR() : 2, on: !!h, tool: S.tool }, slice: { y: S.cut.y, on: S.cut.on, x: S.cut.x, half: S.cut.half }, line: { y: run.goal().line, on: S.id === 'step', label: 'the line' } };
+    const st = { time: S.time, dt, lens: S.lens, brush: { x: h ? h.x : 0, y: h ? h.y : 0, r: t.size ? brushR() : 2, on: !!h, tool: S.tool }, slice: { y: S.cut.y, on: S.cut.on, x: S.cut.x, half: S.cut.half }, line: { y: S.line, on: S.id === 'step', label: 'the line' } };
     try { resetGL(); S.view.draw(st); } catch (e) { if (S.gl.isContextLost()) { goneDark(); return; } if (S.flat) throw e; viewTripped(e); }
     S.drawn++;
   }
@@ -246,18 +244,18 @@
     if (earth) { const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), pad = Math.max(r, 3) + S.dx; box = [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad]; v0 = boxVolume(...box); }
     pts.forEach((p) => run.tool(id, p[0], p[1], r, dt / pts.length));
     if (earth) S.hand += v0 - boxVolume(...box);
-    S.used[id] = (S.used[id] || 0) + pts.length;
   }
-  function mark() { S.run.mark(); S.hands.push(S.hand); if (S.hands.length > 12) S.hands.shift(); renderWork(); }
+  function mark() { S.sure = false; S.run.mark(); S.hands.push(S.hand); if (S.hands.length > 12) S.hands.shift(); renderWork(); }
   /** One frame of a stroke: stamps along the way the finger went since the last frame. */
   function work(dt, now) {
     const st = S.stroke; if (!st.armed) { if (st.tool === 'step' ? st.far < 8 : st.far < 5 && now - st.t0 < 110) return; arm(st); }
     const p = pick(st.x, st.y); if (!p) { st.at = null; return; }
     const a = st.at || (st.tool === 'step' && pick(st.x0, st.y0)) || p, r = brushR(), gap = st.tool === 'step' ? S.dx : r * 0.5, n = Math.min(40, Math.max(1, Math.ceil(Math.hypot(p.x - a.x, p.y - a.y) / gap))), pts = [];
-    if (!(st.at && st.at.x === p.x && st.at.y === p.y && (st.tool === 'step' || st.tool === 'willow' || st.tool === 'grass'))) for (let i = 1; i <= n; i++) pts.push([a.x + (p.x - a.x) * i / n, a.y + (p.y - a.y) * i / n]);
+    if (!(st.at && st.at.x === p.x && st.at.y === p.y && (st.tool === 'step' || st.tool === 'willow' || st.tool === 'grass'))) for (let i = 1; i <= n; i++) { const x = a.x + (p.x - a.x) * i / n, y = a.y + (p.y - a.y) * i / n; if (!st.old || !st.old.some((c) => Math.hypot(c.x - x, c.y - y) < 4)) pts.push([x, y]); }
+    if (st.old && pts.length && !st.past) { const [x, y] = pts[0], d = (c) => Math.hypot(c.x - x, c.y - y), c = st.past = st.old.reduce((a, b) => (d(b) < d(a) ? b : a)); for (let k = Math.floor(d(c) / S.dx); k > 0; k--) pts.unshift([x + (c.x - x) * k * S.dx / d(c), y + (c.y - y) * k * S.dx / d(c)]); }      // no gap where the new part leaves the old step
     resetGL(); stamps(st.tool, pts, r, Math.min(dt, 0.05)); st.at = p;
   }
-  function arm(st) { st.armed = true; resetGL(); mark(); }
+  function arm(st) { st.armed = true; resetGL(); const p = st.tool === 'step' && pick(st.x0, st.y0); st.old = p && raiseStep(p, 4); if (!st.old) mark(); }        // dragged over a log step that stands: it is raised once, and only what lies beyond it is new
   function endStroke() {
     const st = S.stroke; if (!st) return; S.stroke = null;
     if (!st.armed) {                                                // a quick tap
@@ -269,6 +267,7 @@
   function afterWork() { measure(); renderAll(); if (S.cut.on) drawCut(); }
   /** A tap with Log step: find the creek bed near the finger and the shortest way across it, and set the step from bank to bank. */
   function logStep(p) {
+    if (raiseStep(p, 8)) return;                                    // a finger on the whole table is no better than that
     const s = S.run.sim, dx = s.dx, R = 26, i0 = clamp(Math.floor((p.x - R) / dx), 0, s.nx - 1), j0 = clamp(Math.floor((p.y - R) / dx), 0, s.ny - 1), i1 = clamp(Math.ceil((p.x + R) / dx), i0 + 1, s.nx), j1 = clamp(Math.ceil((p.y + R) / dx), j0 + 1, s.ny), w = i1 - i0;
     resetGL(); const T = s._read(s._cur('T'), i0, j0, w, j1 - j0), H = (x, y) => { const i = Math.floor(x / dx) - i0, j = Math.floor(y / dx) - j0; return i < 0 || j < 0 || i >= w || j >= j1 - j0 ? null : T[(j * w + i) * 4]; };
     let cx = p.x, cy = p.y, lo = 1e9; for (let y = p.y - 5; y <= p.y + 5; y += dx) for (let x = p.x - 5; x <= p.x + 5; x += dx) { const h = H(x, y); if (h != null && h < lo) { lo = h; cx = x; cy = y; } }
@@ -281,35 +280,80 @@
     mark(); const pts = []; for (let d = -best.l - 1; d <= best.r + 1; d += dx) pts.push([cx + d * best.c, cy + d * best.q]);
     stamps('step', pts, 2, 0.05); say('Log step set, ' + ft(best.l + best.r + 2, 0) + ' from bank to bank.'); afterWork();
   }
+  /** Closer than `reach` metres to a log step that stands: one more log on top of it, along the same line, and further into the banks if they are higher there.
+      Returns the squares the step stood on, or null if there is none here. */
+  function raiseStep(p, reach) {
+    resetGL(); const s = S.run.sim, dx = s.dx, nx = s.nx, T = s.readTerrain(), dam = (i, j) => i >= 0 && j >= 0 && i < nx && j < s.ny && Math.round(T[(j * nx + i) * 4 + 2]) === CV.DAM, X = (i) => (i + 0.5) * dx; let on = null, d0 = reach;
+    for (let j = Math.floor((p.y - reach) / dx); j <= (p.y + reach) / dx; j++) for (let i = Math.floor((p.x - reach) / dx); i <= (p.x + reach) / dx; i++) if (dam(i, j)) { const d = Math.hypot(X(i) - p.x, X(j) - p.y); if (d < d0) { d0 = d; on = [i, j]; } }
+    if (!on) return null;
+    const seen = new Set(), todo = [on], c = []; while (todo.length) { const [i, j] = todo.pop(), k = j * nx + i; if (!dam(i, j) || seen.has(k)) continue; seen.add(k); c.push({ x: X(i), y: X(j), h: T[k * 4] }); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (a || b) todo.push([i + a, j + b]); }
+    // its line: the way it lies, and for every stride along it the middle of its squares
+    let mx = 0, my = 0, a = 0, b = 0, q = 0; for (const e of c) { mx += e.x / c.length; my += e.y / c.length; } for (const e of c) { a += (e.x - mx) ** 2; b += (e.y - my) ** 2; q += (e.x - mx) * (e.y - my); }
+    const way = 0.5 * Math.atan2(2 * q, a - b), ca = Math.cos(way), sa = Math.sin(way), off = new Map(); for (const e of c) { const u = Math.round(((e.x - mx) * ca + (e.y - my) * sa) / dx), t = off.get(u) || [0, 0]; t[0] += (e.y - my) * ca - (e.x - mx) * sa; t[1]++; off.set(u, t); }
+    const us = [...off.keys()].sort((x, y) => x - y), at = (u, near) => { const v = off.get(near)[0] / off.get(near)[1]; return [mx + u * dx * ca - v * sa, my + u * dx * sa + v * ca]; };
+    c.sort((x, y) => x.h - y.h); const mid = c[c.length >> 1], pts = [[mid.x, mid.y]].concat(us.map((u) => at(u, u)));       // the engine takes the height from the first stamp: a log above the step's middle height
+    for (const [u, sg] of [[us[0], -1], [us[us.length - 1], 1]]) for (let k = 1; k * dx <= 8; k++) { const e = at(u + sg * k, u), i = Math.floor(e[0] / dx), j = Math.floor(e[1] / dx); if (i < 0 || j < 0 || i >= nx || j >= s.ny || T[(j * nx + i) * 4] > Math.min(mid.h + 0.45, floorAt(e[1]) - 0.1)) break; pts.push(e); }
+    mark(); stamps('step', pts, 2, 0.05); const up = s.probe(mid.x, mid.y).h - mid.h; say(up > 0.1 ? 'Another log on top. The step stands ' + ft(up) + ' higher now.' : 'This step cannot go any higher.'); afterWork(); return c;
+  }
+  /** Undo turns the clock back together with the land. When that takes half a year or more of the creek's own work with it, the first tap only says so. */
   function undo() {
-    if (!S.run) return; resetGL(); if (!S.run.undo()) { say('Nothing to undo.'); return; }
-    S.run.last = null; if (S.hands.length) S.hand = S.hands.pop(); afterWork(); say('Put back the way it was before your last change.');
+    if (!S.run) return; resetGL(); const run = S.run, back = run.undoInfo(), now = Math.floor(run.year + 1e-6); if (!back) { say('Nothing to undo.'); return; }
+    if (back.gone >= 0.5 && !S.sure) {
+      const n = Math.round(back.gone); S.sure = true; clearTimeout(S.sureT); S.sureT = setTimeout(() => { S.sure = false; if (S.run) renderWork(); }, 8000); renderWork();
+      say('This turns the clock back to ' + (back.year === now ? 'earlier in year ' : 'year ') + back.year + ', just before your last change. What the creek did ' + (n > 1 ? 'in the ' + n + ' years ' : '') + 'since then is undone too. Tap Undo again to do it.', 8000, { hold: true }); return;
+    }
+    clearTimeout(S.sureT); S.sure = false; run.undo(); if (S.hands.length) S.hand = S.hands.pop(); rewind(now); if (back.gone >= 0.5) S.view.fresh = true;       // trees that fell since then stand again at once
+    afterWork(); say(back.gone >= 0.5 || back.year !== now ? 'Back in year ' + back.year + '. The land is as it was just before your last change.' : 'Put back the way it was before your last change.');
+  }
+  /** The clock has gone back: forget what was noted, won or lost after this moment, so that it can be told again if it happens again. was = the year it showed before. */
+  function rewind(was) {
+    const run = S.run, late = (q) => q.year > run.year + 1e-6, n = S.notes.length;
+    S.notes = S.notes.filter((q) => !late(q)); S.news = Math.max(0, S.news - (n - S.notes.length)); for (const k in S.told) if (late({ year: S.told[k] })) delete S.told[k];
+    S.toasts = S.toasts.filter((q) => !late(q)); if (S.toastOn && late(S.toastOn)) S.toastOn = null; if (S.card && !S.told[S.card]) S.card = null; S.taskKey = '';
+    S.worst = Math.max(1, ...run.history.map((h) => h.threads)); if (S.dry && S.dry.year > run.year) S.dry = noStones(); S.cut.jump = true; S.debt = 0;
+    if (Math.floor(run.year + 1e-6) !== was) { const ph = run.phase; S.year.fill(0); for (let i = 0; i <= (run.year % 1) * 119.99; i++) S.year[i] = run._flowAt(i / 119.99); run.phase = ph; }       // the flow meter shows that year's water again
   }
   /** Look: tap the ground and it says what is there. */
   function readSpot(px, py) {
     const p = pick(px, py); if (!p) return; resetGL();
-    const i = S.run.sim.probe(p.x, p.y), what = i.cover === CV.DAM ? 'A log step' : i.gravel > 0.05 && i.gravel >= i.freshMud ? 'Gravel, ' + ft(i.gravel) + ' thick' : i.freshMud > 0.03 ? 'Fresh mud, ' + ft(i.freshMud) + ' thick' : i.h - i.bed < 0.05 ? 'Bare chalk rock' : { 0: 'Bare soil', 1: 'Pasture grass', 2: 'Native grass', 3: 'Trees', 6: 'Willow' }[i.cover] || 'Soil';
+    const i = S.run.sim.probe(p.x, p.y), what = i.cover === CV.DAM ? 'A log step' : i.gravel > 0.05 && i.gravel >= i.freshMud ? 'Gravel, ' + ft(i.gravel) + ' thick' : i.freshMud > 0.03 ? 'Mud, ' + ft(i.freshMud) + ' thick' : i.h - i.bed < 0.05 ? 'Bare chalk rock' : { 0: 'Bare soil', 1: 'Pasture grass', 2: 'Native grass', 3: 'Trees', 6: 'Willow' }[i.cover] || 'Soil';
     const dz = i.h - S.run.T0[(clamp(Math.floor(p.y / S.dx), 0, S.run.sim.ny - 1) * S.run.sim.nx + clamp(Math.floor(p.x / S.dx), 0, S.run.sim.nx - 1)) * 4];
     say(what + '. ' + (i.depth > 0.03 ? 'Water ' + ft(i.depth) + ' deep, moving ' + ft(i.speed) + ' a second. ' : '') + (Math.abs(dz) > 0.08 ? ft(Math.abs(dz)) + (dz < 0 ? ' lower' : ' higher') + ' than at the start.' : 'About as high as at the start.'), 5200);
   }
 
   // ------------------------------------------------------------------------------------------------ the year ends: creek notes and the task
   /** Things measure() does not say, read off the land once a year: at each bend, how much the inside of the bed rose, how much gravel lies there
-      and how far the outside bank moved back (averages over 130 ft of creek); and how much new ground has willow on it. Metres. */
+      and how far the outside bank moved back (averages over 130 ft of creek); how much new ground has willow on it; and how much the creek has
+      raised or dug its own bed. Metres. Ground moved by hand is left out everywhere: the notes are about the creek's work, not the player's. */
   function survey() {
-    const run = S.run, s = run.sim, P = run.setup, dx = s.dx, nx = s.nx, ny = s.ny; resetGL(); const T = s.readTerrain(), G = s.readLoose(), T0 = run.T0, out = { bar: 0, gravel: 0, retreat: 0, willow: 0 };
-    const at = (a, x, y) => a[(clamp(Math.floor(y / dx), 0, ny - 1) * nx + clamp(Math.floor(x / dx), 0, nx - 1)) * 4];
+    const run = S.run, s = run.sim, P = run.setup, dx = s.dx, nx = s.nx, ny = s.ny; resetGL(); const T = s.readTerrain(), G = s.readLoose(), T0 = run.T0, out = { bar: 0, gravel: 0, retreat: 0, willow: 0, bed: creekBed(T) };
+    const cell = (x, y) => clamp(Math.floor(y / dx), 0, ny - 1) * nx + clamp(Math.floor(x / dx), 0, nx - 1), at = (a, x, y) => a[cell(x, y) * 4], own = (x, y) => !run.byHand[cell(x, y)];
     for (let y = 50; y < run.mapH - 50; y++) {
       const a = P.line(y - 1), b = P.line(y), c = P.line(y + 1); if (Math.abs(b - 120) < 8 || !((b > a && b >= c) || (b < a && b <= c))) continue;
-      const ins = b > a ? -1 : 1; let bar = 0, gr = 0, n = 0, back = 0, rows = 0;
+      const ins = b > a ? -1 : 1; let bar = 0, gr = 0, n = 0, all = 0, back = 0, rows = 0;
       for (let q = y - 14; q <= y + 26; q += dx) {
-        const m = P.line(q); rows++; for (let k = 1; k <= P.half + 1; k += dx) { bar += at(T, m + ins * k, q) - at(T0, m + ins * k, q); gr += at(G, m + ins * k, q); n++; }
-        for (let k = P.half + P.run; k <= P.half + P.run + 40; k += dx) if (at(T, m - ins * k, q) - at(T0, m - ins * k, q) < -0.3) back += dx;
+        const m = P.line(q); rows++; for (let k = 1; k <= P.half + 1; k += dx) { all++; if (!own(m + ins * k, q)) continue; bar += at(T, m + ins * k, q) - at(T0, m + ins * k, q); gr += at(G, m + ins * k, q); n++; }
+        for (let k = P.half + P.run; k <= P.half + P.run + 40; k += dx) if (own(m - ins * k, q) && at(T, m - ins * k, q) - at(T0, m - ins * k, q) < -0.3) back += dx;
       }
-      if (bar / n > out.bar) { out.bar = bar / n; out.gravel = gr / n; } out.retreat = Math.max(out.retreat, back / rows);
+      if (n > all / 2 && bar / n > out.bar) { out.bar = bar / n; out.gravel = gr / n; } out.retreat = Math.max(out.retreat, back / rows);
     }
-    for (let j = 0; j < ny; j++) { const f = 10 + P.fall * (run.mapH - (j + 0.5) * dx); for (let i = 0; i < nx; i++) { const k = (j * nx + i) * 4; if (Math.round(T[k + 2]) === CV.WILLOW && T[k + 3] > 0.25 && f - T0[k] > 0.35 && T[k] - T0[k] > 0.15) out.willow += dx * dx; } }
+    for (let j = 0; j < ny; j++) { const f = 10 + P.fall * (run.mapH - (j + 0.5) * dx); for (let i = 0; i < nx; i++) { const k = (j * nx + i) * 4; if (!run.byHand[j * nx + i] && Math.round(T[k + 2]) === CV.WILLOW && T[k + 3] > 0.25 && f - T0[k] > 0.35 && T[k] - T0[k] > 0.15) out.willow += dx * dx; } }
     return out;
+  }
+  /** How far the creek itself has raised (+) or dug (-) the low part of its bed since the start, metres: the same strip as bedChange in run.measure(), but held
+      against the land as the player's hand alone would have left it (sim.readStart). A note about digging wants both numbers down: hand-laid gravel washing off is no digging. */
+  function creekBed(T) {
+    const run = S.run, s = run.sim, dx = s.dx, nx = s.nx; resetGL(); T = T || s.readTerrain(); const R = s.readStart(), i0 = Math.round(34 / dx), j0 = Math.round(24 / dx), low = Math.max(1, Math.round(S.m0.width0 / 3 / dx)), a = new Float64Array(nx - 2 * i0), b = a.slice(); let sum = 0, rows = 0;
+    for (let j = j0; j < s.ny - j0; j++) { rows++; for (let i = i0; i < nx - i0; i++) { const k = (j * nx + i) * 4; a[i - i0] = T[k]; b[i - i0] = R[k]; } a.sort(); b.sort(); for (let q = 0; q < low; q++) sum += a[q] - b[q]; }
+    return sum / rows / low;
+  }
+  const noStones = () => ({ year: S.run.year, bed: creekBed(), all: measure().bedChange });          // how things stood when the stones from upstream stopped
+  const sunk = (m, x) => Math.min(S.dry.bed - x.bed, S.dry.all - m.bedChange);
+  /** Do log steps hold the bed up where the water falls? Some must stand in the old channel, above the drop and below the dashed line, and the digging must not have got past them. */
+  function logsHold(m) {
+    const run = S.run, s = run.sim, dx = s.dx, nx = s.nx, to = Math.min(312, m.stepY == null ? 312 : m.stepY + 20); resetGL(); const T = s.readTerrain(); let n = 0;
+    for (let j = Math.ceil(S.line / dx); (j + 0.5) * dx < to; j++) for (let i = 0; i < nx; i++) { const k = (j * nx + i) * 4; if (Math.round(T[k + 2]) === CV.DAM && floorAt((j + 0.5) * dx) - run.T0[k] > 0.35) n++; }
+    return n * dx * dx >= 12;
   }
   // Each note is told once, the first year its number is really there. m = run.measure() for the year, x = survey(), b = the reach's setup.
   const NOTES = [
@@ -322,8 +366,8 @@
     { id: 'knit', icon: 'willow', when: (m) => S.told.braid && m.threads <= 1.4, say: (m) => 'The small streams have come back together: about ' + fmt(m.threads, 1) + ' on average now. Plants cover ' + fmt(m.plants * 100) + '% of the ground along the creek.' },
     { id: 'willow', icon: 'willow', when: (m, x) => x.willow > 25, say: (m, x) => 'Willows have taken hold on ' + sqft(x.willow) + ' of ground the creek built itself. Their roots will help hold it when the next flood comes.' },
     // the bed settles by 0.2 m or so even with stones coming in, so this one waits for a drop well beyond that
-    { id: 'hungry', icon: 'gravel', when: (m) => S.dry && m.year - S.dry.year >= 2 && S.dry.bed - m.bedChange > 0.35, say: (m) => 'The bed has dropped ' + ft(S.dry.bed - m.bedChange) + ' since the stones stopped coming. The water can still carry gravel, so it takes it from the bed. People call it hungry water.' },
-    { id: 'digs', icon: 'dig', when: (m) => S.id === 'ditch' && !S.dry && m.bedChange < -0.15, say: (m) => 'The ditch has dug its bed ' + ft(-m.bedChange) + ' deeper. The banks are ' + ft(m.bankHeight) + ' tall now. The deeper a ditch gets, the more of each flood stays trapped in it, pushing on the bed.' },
+    { id: 'hungry', icon: 'gravel', when: (m, x) => S.dry && m.year - S.dry.year >= 2 && sunk(m, x) > 0.35, say: (m, x) => 'The bed has dropped ' + ft(sunk(m, x)) + ' since the stones stopped coming. The water can still carry gravel, so it takes it from the bed. People call it hungry water.' },
+    { id: 'digs', icon: 'dig', when: (m, x) => S.id === 'ditch' && !S.dry && Math.max(m.bedChange, x.bed) < -0.15, say: (m, x) => 'The ditch has dug its bed ' + ft(-Math.max(m.bedChange, x.bed)) + ' deeper. The banks are ' + ft(m.bankHeight) + ' tall now. The deeper a ditch gets, the more of each flood stays trapped in it, pushing on the bed.' },
     { id: 'rises', icon: 'pile', when: (m) => S.id === 'ditch' && m.bedChange > 0.3, say: (m) => 'The bed of the ditch has come up ' + ft(m.bedChange) + '. The banks are ' + ft(m.bankHeight) + ' tall now instead of ' + ft(m.bankHeight0) + '.' },
     { id: 'flood', icon: 'flood', when: (m, x, b) => m.peak > b.flow.flood * 0.95, say: (m, x, b) => 'A big flood came through: ' + fmt(Math.round(m.peak * CFS / 50) * 50) + ' cubic feet of water a second. That is ' + fmt(m.peak / b.flow.bank, 1) + ' times what fills this creek to the brim.' }
   ];
@@ -331,7 +375,7 @@
     S.m = m; S.measured = performance.now(); S.worst = Math.max(S.worst, m.threads);
     let x = null; const left = NOTES.filter((n) => !S.told[n.id]);
     for (const n of left) {
-      try { if (!x) x = survey(); if (!n.when(m, x, S.run.setup)) continue; const text = n.say(m, x, S.run.setup); S.told[n.id] = m.year; S.notes.push({ year: m.year, icon: n.icon, text }); S.news++; say(text, 9000, { icon: n.icon, note: true }); } catch (e) { console.warn('[creek] creek note ' + n.id, e); }
+      try { if (!x) x = survey(); if (!n.when(m, x, S.run.setup)) continue; const text = n.say(m, x, S.run.setup); S.told[n.id] = m.year; S.notes.push({ year: m.year, icon: n.icon, text }); S.news++; say(text, 9000, { icon: n.icon, note: true, year: m.year }); } catch (e) { console.warn('[creek] creek note ' + n.id, e); }
     }
     if (!S.told.lost && !S.run.met && S.run.goal().lost) finish('lost');
     renderAll();
@@ -342,7 +386,7 @@
   function task() {
     const g = S.run.goal(), m = S.run.last || S.m, v = g.value, held = g.held + ' of ' + g.hold + ' years'; let line = '', share = g.share; const ok = v <= g.want;
     if (S.id === 'bends') line = 'New land: ' + fmt(Math.floor(v / 10) * 10) + ' of ' + fmt(g.want) + ' sq ft';
-    else if (S.id === 'ditch') { line = g.lost ? 'Too much land lost' : ok ? 'Banks ' + fmt(v, 1) + ' ft. Held ' + held : 'Banks ' + fmt(v, 1) + ' ft. Goal: ' + fmt(g.want) + ' ft'; share = ok ? 0.6 + 0.4 * g.held / g.hold : 0.6 * clamp((m.bankHeight0 * FT - v) / (m.bankHeight0 * FT - g.want), 0, 1); }
+    else if (S.id === 'ditch') { line = g.lost ? 'The ' + g.by + ' years are up' : ok ? 'Banks ' + fmt(v, 1) + ' ft. Held ' + held : 'Banks ' + fmt(v, 1) + ' ft. Goal: ' + fmt(g.want) + ' ft'; share = ok ? 0.6 + 0.4 * g.held / g.hold : 0.6 * clamp((m.bankHeight0 * FT - v) / (m.bankHeight0 * FT - g.want), 0, 1); }
     else if (S.id === 'step') line = g.lost ? 'The step passed the line' : 'Step held ' + fmt(v) + ' of ' + fmt(g.want) + ' years';
     else { line = ok ? 'One channel. Held ' + held : 'About ' + fmt(v, 1) + ' streams. Goal: 1'; share = ok ? 0.6 + 0.4 * g.held / g.hold : 0.6 * clamp((Math.max(S.worst, v) - v) / Math.max(S.worst - g.want, 0.1), 0, 1); }
     if (S.told.won) { line = 'Task done'; share = 1; }
@@ -351,18 +395,18 @@
   const WON = {
     bends: (m) => 'Floods took ' + sqft(m.taken) + ' from the banks and gave ' + sqft(m.given) + ' back. The creek is ' + ft(m.width, 0) + ' wide, and it started at ' + fmt(m.width0 * FT) + '.' + (Math.abs(m.width / m.width0 - 1) < 0.15 ? ' Moving sideways without getting wider is what a healthy creek does.' : ''),
     ditch: (m) => 'The banks are ' + ft(m.bankHeight) + ' tall now, down from ' + ft(m.bankHeight0) + '. A flood can climb out and spread, so less of its push goes into the bed.',
-    step: (m) => 'The step never reached the dashed line. ' + (S.used.step ? 'Your log steps held the bed up where the water falls, so it could not eat the edge away.' : m.stepY == null ? 'The bed above it held.' : 'It has come ' + ft(Math.max(0, 312 - m.stepY), 0) + ' up so far.'),
+    step: (m) => 'The step never reached the dashed line. ' + (S.logs ? 'Your log steps held the bed up where the water falls, so it could not eat the edge away.' : m.stepY == null ? 'The bed above it held.' : 'It has come ' + ft(Math.max(0, 312 - m.stepY), 0) + ' up so far.'),
     bare: (m) => (S.worst > 1.4 ? 'The water used to run in about ' + fmt(S.worst, 1) + ' streams on average, and now it keeps to one.' : 'The water kept to one channel. It never really split this time.') +
       (S.m0 && m.plants > S.m0.plants + 0.03 ? ' Plants cover ' + fmt(m.plants * 100) + '% of the ground along the creek now, up from ' + fmt(S.m0.plants * 100) + '%. Roots hold the banks, and firm banks keep the water together.' : '')
   };
   const LOST = {
     step: (y) => ['The step passed the dashed line in year ' + y + '. It happens to real creeks too: once the bed below drops, the digging works its way up.', 'Next time, try a log step sooner, a little above the drop.'],
-    ditch: (y) => ['By year ' + y + ' the creek had taken ' + sqft((S.run.last || S.m).taken) + ' of land from its banks. It happens to real creeks too: a deep ditch keeps every flood inside, until its banks fall in.', 'Next time, try log steps and gravel in the first years.'],
+    ditch: (y) => { const b = (S.run.last || S.m).bankHeight * FT, g = S.run.goal(); return [b <= g.want ? 'The ' + g.by + ' years are up. The banks are down to ' + fmt(b, 1) + ' feet, but not yet for ' + g.hold + ' years in a row.' : 'The ' + g.by + ' years are up, and the banks still stand ' + fmt(b, 1) + ' feet high. It happens to real creeks too: a deep ditch keeps every flood inside, and the flood keeps digging.', 'Next time, set log steps in the first years, and put another log on top once mud has filled in behind them.']; },
     other: (y) => ['The task slipped away in year ' + y + '. It happens to real creeks too.', 'Every start brings new weather, so it is worth another try.']
   };
   const lostWords = () => (LOST[S.id] || LOST.other)(S.told.lost || S.m.year);
   function finish(how) {
-    if (S.told[how]) return; const m = S.run.last || S.m; S.told[how] = Math.max(1, m.year); S.card = how;
+    if (S.told[how]) return; const m = S.run.last || S.m; S.told[how] = Math.max(1, m.year); S.card = how; if (how === 'won' && S.id === 'step') S.logs = logsHold(m);
     S.notes.push({ year: m.year, icon: how === 'won' ? 'check' : 'cut', text: how === 'won' ? 'Task done. ' + WON[S.id](m) : lostWords()[0] }); S.news++;
     renderAll();
   }
@@ -522,7 +566,8 @@ ${HIDE}, ${HIDE} * { visibility: hidden !important; }
   #bnTray { gap: 9px; padding: 6px 7px; } #bnTime, #bnTools { gap: 5px; } #bnFlow { width: 60px; min-width: 44px; flex-basis: 60px; } #bn #bnTools button { width: 49px; flex-basis: 49px; font-size: 11px; }
   #bnSpeed button { min-width: 44px; padding: 0 5px; } #bn #bnFlood { padding: 0 10px 0 7px; }
 }
-@media (max-width: 999px) and (orientation: landscape) { #bn.cutopen #bnToast { position: fixed; right: 10px; bottom: calc(var(--bntray, 80px) + 60px); width: min(310px, 46%); } }
+/* a low screen with the cross-section open: messages go to the right, or the strip would cover them */
+@media (max-width: 999px) and (orientation: landscape), (min-width: 1000px) and (max-height: 780px) { #bn.cutopen #bnToast { position: fixed; right: 10px; bottom: calc(var(--bntray, 80px) + 60px); width: min(310px, 46%); } }
 @media (max-width: 819px) and (orientation: landscape) { #bnFlow, #bnFlood span { display: none !important; } #bn #bnFlood { padding: 0 10px; } #bn #bnTools button { width: 44px; flex-basis: 44px; font-size: 10.5px; } #bn #bnTools { gap: 3px; } }
 @media (min-width: 600px) and (max-width: 819px) and (orientation: portrait) { #bnTray { flex-direction: column; } #bn #bnTools button { width: 66px; flex-basis: 66px; font-size: 12px; } #bnFlow { width: 150px; flex-basis: 150px; } }
 @media (max-width: 380px) { #bnTime { gap: 5px; } #bnSpeed button { min-width: 44px; padding: 0 3px; font-size: 12.5px; } #bn #bnFlood { padding: 0 9px 0 7px; gap: 4px; font-size: 12.5px; } #bn #bnFlood .bi { width: 20px; } #bn #bnPlay { width: 44px; } #bn #bnTools { gap: 4px; } #bn #bnTools button { font-size: 11px; letter-spacing: -.25px; } }
@@ -587,7 +632,7 @@ ${HIDE}, ${HIDE} * { visibility: hidden !important; }
   }
   function renderWork() {
     const e = S.el.work, t = TOOLS.find((q) => q.id === S.tool), can = !!(S.run && S.run.sim.undoDepth()); S.el.undo.disabled = !can;
-    e.innerHTML = (t.size ? SIZES.map((s, i) => '<button data-k="' + i + '" class="' + (i === S.size ? 'on' : '') + '" title="' + s.name + ' brush" aria-label="' + s.name + ' brush, ' + s.ft + ' feet">' + s.ft + ' ft</button>').join('') : '') + (can || t.id !== 'look' ? '<button id="bnUndo" title="Undo (Z)"' + (can ? '' : ' disabled') + '>' + ico('undo') + 'Undo</button>' : '');
+    e.innerHTML = (t.size ? SIZES.map((s, i) => '<button data-k="' + i + '" class="' + (i === S.size ? 'on' : '') + '" title="' + s.name + ' brush" aria-label="' + s.name + ' brush, ' + s.ft + ' feet">' + s.ft + ' ft</button>').join('') : '') + (can || t.id !== 'look' ? '<button id="bnUndo" title="Undo (Z)"' + (S.sure ? ' class="on"' : '') + (can ? '' : ' disabled') + '>' + ico('undo') + (S.sure ? 'Tap again' : 'Undo') + '</button>' : '');
     e.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { S.size = +b.dataset.k; save('size', S.size); renderWork(); }; }); const u = $('bnUndo'); if (u) u.onclick = undo;
   }
   function setPlay(on) { S.play = on; S.debt = 0; S.last = 0; S.ema = Math.min(S.ema, 25); S.touched = performance.now(); if (S.run) renderTime(); }
@@ -598,15 +643,15 @@ ${HIDE}, ${HIDE} * { visibility: hidden !important; }
   function setLens(id) { S.lens = id; S.touched = performance.now(); if (id === 'moved') measure(); renderKey(); renderSide(); }
   function setSwitch(k, v) {
     S.set[k] = v; save('set', Object.assign({}, S.set)); if (!S.run) return; S.run.settings[k] = v;
-    if (k === 'stones') { S.dry = v ? null : { year: S.run.year, bed: measure().bedChange }; if (v) delete S.told.hungry; }
+    if (k === 'stones') { S.dry = v ? null : noStones(); if (v) delete S.told.hungry; }
     renderSide();
   }
   function bigFlood() { const now = S.run.callFlood(); if (!S.play) setPlay(true); say(now ? 'Here it comes: the biggest flood this creek gets.' : 'A flood is already on its way through. The big one comes next.', 3600); renderTime(); }
 
   // ---- messages: a small note under the task, one at a time
   function say(text, ms, o) {
-    o = o || {}; const t = { text, ms: ms || 3200, icon: o.icon, note: o.note };
-    if (o.note) { if (S.toastOn && S.toastOn.note) { S.toasts.push(t); return; } } else if (S.toastOn && S.toastOn.note) S.toasts.unshift(S.toastOn);       // a note that was interrupted comes back
+    o = o || {}; const t = { text, ms: ms || 3200, icon: o.icon, note: o.note, year: o.year, hold: o.hold };
+    if (o.note) { if (S.toastOn && (S.toastOn.note || S.toastOn.hold)) { S.toasts.push(t); return; } } else if (S.toastOn && S.toastOn.note) S.toasts.unshift(S.toastOn);       // a note that was interrupted comes back
     showToast(t);
   }
   function showToast(t) { const e = S.el.toast; if (!e) return; S.toastOn = t; e.className = t.note ? '' : 'plain'; e.dataset.note = t.note ? '1' : ''; e.innerHTML = (t.icon ? ico(t.icon) : '') + '<span>' + ui.esc(t.text) + '</span>'; clearTimeout(S.toastT); S.toastT = setTimeout(hideToast, t.ms); }
@@ -657,7 +702,7 @@ ${HIDE}, ${HIDE} * { visibility: hidden !important; }
 
   // ------------------------------------------------------------------------------------------------ size and framing
   function resize() {
-    if (!S.canvas || !S.view || !S.run) return; const r = S.el.root.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height)), turned = (w > h) !== (S.w > S.h);
+    if (!S.canvas || !S.view || !S.run) return; const r = S.el.root.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height)), wide = w > h, turned = S.wide != null && wide !== S.wide; S.wide = wide;       // S.w is put to 0 to force a new layout, so it cannot tell whether the screen was turned
     // the 3D view decides by itself how many dots it can afford; the flat map needs to be told
     const d = Math.min(window.devicePixelRatio || 1, 2) * S.sharp, W = Math.round(w * d), H = Math.round(h * d), fits = !S.flat || (S.canvas.width === W && S.canvas.height === H); if (S.w === w && S.h === h && fits) return;
     if (S.flat) { S.canvas.width = W; S.canvas.height = H; } S.w = w; S.h = h; if (turned) S.moved = false; layout(true);
@@ -716,7 +761,8 @@ ${HIDE}, ${HIDE} * { visibility: hidden !important; }
   /** While the table is open the ranch does not hear the keyboard: its keys would work on a map nobody can see. */
   function onKey(e) {
     if (S.open && S.keysCard && e.key === 'Escape') { e.stopPropagation(); ui.closeCard(); if (ui._resolveCard) ui._resolveCard(); return; }
-    if (!S.open || (Creek.shortcuts && Creek.shortcuts.isBlocked()) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const ctrlZ = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && /^z$/i.test(e.key);
+    if (!S.open || (Creek.shortcuts && Creek.shortcuts.isBlocked()) || ((e.ctrlKey || e.metaKey || e.altKey) && !ctrlZ)) return;
     const typing = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName); e.stopPropagation();
     if (e.key === 'Escape') { e.preventDefault(); if (S.panel) closePanel(); else close(); return; }
     if (!S.run || S.busy || S.lost || (typing && /^Arrow/.test(e.key))) return;
