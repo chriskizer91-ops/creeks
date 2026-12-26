@@ -1,0 +1,543 @@
+{
+ "units": "metres, Y up, facing -Z, +X = the animal's right",
+ "normal_maps": "R,G tangent normal (OpenGL, +Y up the picture), B = ambient occlusion: rebuild z = sqrt(1-x*x-y*y). In three.js with top-left uv use normalScale (1,-1).",
+ "skinning": "rest rotation of every bone is identity; the skin is bound to the bone positions in the rig file. Birds, frog and doe are bound in a working pose (wings spread), so always play a clip.",
+ "animals": {
+  "heron": {
+   "name": "Great blue heron",
+   "real_size": "1.15 m tall standing, 1.6 m wingspan",
+   "files": [
+    "heron.png",
+    "heron_lod0.npz",
+    "heron_lod1.npz",
+    "heron_n.png",
+    "heron_rig.json"
+   ],
+   "double_sided": true,
+   "roughness": 0.9,
+   "texture": 1024,
+   "alpha_cutout": true,
+   "lod0": {
+    "tris": 8308,
+    "verts": 6238
+   },
+   "bind_bounds": [
+    [
+     -0.7595999836921692,
+     0.0010000000474974513,
+     -0.42820000648498535
+    ],
+    [
+     0.7595999836921692,
+     1.117300033569336,
+     0.3506999909877777
+    ]
+   ],
+   "lod1": {
+    "tris": 1538,
+    "verts": 1713
+   },
+   "bones": 59,
+   "clips": {
+    "idle": {
+     "seconds": 7.0,
+     "fps": 8,
+     "frames": 56,
+     "loop": true
+    },
+    "stalk": {
+     "seconds": 3.2,
+     "fps": 10,
+     "frames": 32,
+     "loop": true,
+     "speed_m_s": 0.1062
+    },
+    "strike": {
+     "seconds": 1.5,
+     "fps": 20,
+     "frames": 31,
+     "loop": false
+    },
+    "takeoff": {
+     "seconds": 1.8,
+     "fps": 20,
+     "frames": 37,
+     "loop": false,
+     "root_travel": [
+      0.0,
+      0.764,
+      -1.445
+     ]
+    },
+    "fly": {
+     "seconds": 0.842,
+     "fps": 19,
+     "frames": 16,
+     "loop": true
+    }
+   },
+   "notes": "alpha cut-outs (feather tips). takeoff ends about 0.76 m up and 1.45 m ahead (see root) in the pose fly starts from; fly keeps its place, move it at about 7 m/s."
+  },
+  "sunfish": {
+   "name": "Longear sunfish",
+   "real_size": "0.14 m",
+   "files": [
+    "sunfish.png",
+    "sunfish_lod0.npz",
+    "sunfish_lod1.npz",
+    "sunfish_n.png"
+   ],
+   "double_sided": true,
+   "roughness": 0.42,
+   "texture": 512,
+   "alpha_cutout": true,
+   "lod0": {
+    "tris": 1250,
+    "verts": 896
+   },
+   "bind_bounds": [
+    [
+     -0.01769999973475933,
+     0.00039999998989515007,
+     -0.07159999758005142
+    ],
+    [
+     0.01769999973475933,
+     0.07609999924898148,
+     0.0689999982714653
+    ]
+   ],
+   "lod1": {
+    "tris": 306,
+    "verts": 306
+   },
+   "notes": "no skeleton. ext[0] nose 0 .. tail 255, ext[1] fin flex (0 at the root), ext[2] 255 = breast fins (scull these). Suggested wave: x += 0.012*(e0*e0)*sin(t*9 - e0*4.5); fins x += e1*0.003*sin(t*7 + e0*9)."
+  },
+  "minnow": {
+   "name": "Silver shiner minnow",
+   "real_size": "0.05 m",
+   "files": [
+    "minnow.png",
+    "minnow_lod0.npz",
+    "minnow_lod1.npz",
+    "minnow_n.png"
+   ],
+   "double_sided": true,
+   "roughness": 0.35,
+   "texture": 256,
+   "alpha_cutout": true,
+   "lod0": {
+    "tris": 140,
+    "verts": 107
+   },
+   "bind_bounds": [
+    [
+     -0.004600000102072954,
+     -0.002099999925121665,
+     -0.024800000712275505
+    ],
+    [
+     0.004600000102072954,
+     0.014299999922513962,
+     0.02500000037252903
+    ]
+   ],
+   "lod1": {
+    "tris": 36,
+    "verts": 42
+   },
+   "notes": "same ext as the sunfish; wave amplitude about 0.004, faster (t*16)."
+  },
+  "turtle": {
+   "name": "Red-eared slider",
+   "real_size": "0.22 m shell to outstretched tail",
+   "files": [
+    "turtle.png",
+    "turtle_lod0.npz",
+    "turtle_lod1.npz",
+    "turtle_n.png",
+    "turtle_rig.json"
+   ],
+   "double_sided": false,
+   "roughness": 0.62,
+   "texture": 1024,
+   "alpha_cutout": false,
+   "lod0": {
+    "tris": 4594,
+    "verts": 3365
+   },
+   "bind_bounds": [
+    [
+     -0.1071000024676323,
+     0.0019000000320374966,
+     -0.1460999995470047
+    ],
+    [
+     0.1071000024676323,
+     0.08799999952316284,
+     0.13079999387264252
+    ]
+   ],
+   "lod1": {
+    "tris": 900,
+    "verts": 974
+   },
+   "bones": 26,
+   "clips": {
+    "bask": {
+     "seconds": 8.0,
+     "fps": 6,
+     "frames": 48,
+     "loop": true
+    },
+    "slide": {
+     "seconds": 0.8,
+     "fps": 20,
+     "frames": 17,
+     "loop": false,
+     "root_travel": [
+      0.0,
+      -0.036,
+      -0.146
+     ]
+    },
+    "swim": {
+     "seconds": 1.6,
+     "fps": 10,
+     "frames": 16,
+     "loop": true
+    },
+    "walk": {
+     "seconds": 1.417,
+     "fps": 12,
+     "frames": 17,
+     "loop": true,
+     "speed_m_s": 0.0353
+    }
+   },
+   "notes": "slide moves the root 0.15 m forward and ends nose-down going under; bask rests the plastron on the ground."
+  },
+  "crawfish": {
+   "name": "Creek crawfish",
+   "real_size": "0.09 m body",
+   "files": [
+    "crawfish.png",
+    "crawfish_lod0.npz",
+    "crawfish_lod1.npz",
+    "crawfish_n.png",
+    "crawfish_rig.json"
+   ],
+   "double_sided": true,
+   "roughness": 0.5,
+   "texture": 512,
+   "alpha_cutout": false,
+   "lod0": {
+    "tris": 3330,
+    "verts": 2555
+   },
+   "bind_bounds": [
+    [
+     -0.04809999838471413,
+     0.0005000000237487257,
+     -0.08910000324249268
+    ],
+    [
+     0.04809999838471413,
+     0.024000000208616257,
+     0.046300001442432404
+    ]
+   ],
+   "lod1": {
+    "tris": 758,
+    "verts": 827
+   },
+   "bones": 50,
+   "clips": {
+    "idle": {
+     "seconds": 4.0,
+     "fps": 8,
+     "frames": 32,
+     "loop": true
+    },
+    "threat": {
+     "seconds": 1.583,
+     "fps": 12,
+     "frames": 20,
+     "loop": false
+    },
+    "walk": {
+     "seconds": 0.929,
+     "fps": 14,
+     "frames": 13,
+     "loop": true,
+     "speed_m_s": 0.0323
+    },
+    "flick": {
+     "seconds": 0.417,
+     "fps": 24,
+     "frames": 11,
+     "loop": false,
+     "root_travel": [
+      0.0,
+      0.01,
+      0.15
+     ]
+    }
+   },
+   "notes": "threat rises and holds: stay on the last frame. flick throws the root 0.15 m BACKWARD (+Z)."
+  },
+  "frog": {
+   "name": "Southern leopard frog",
+   "real_size": "0.07 m nose to vent",
+   "files": [
+    "frog.png",
+    "frog_lod0.npz",
+    "frog_lod1.npz",
+    "frog_n.png",
+    "frog_rig.json"
+   ],
+   "double_sided": true,
+   "roughness": 0.38,
+   "texture": 512,
+   "alpha_cutout": false,
+   "lod0": {
+    "tris": 2420,
+    "verts": 1852
+   },
+   "bind_bounds": [
+    [
+     -0.05869999900460243,
+     -0.000699999975040555,
+     -0.03840000182390213
+    ],
+    [
+     0.05869999900460243,
+     0.037700001150369644,
+     0.04230000078678131
+    ]
+   ],
+   "lod1": {
+    "tris": 546,
+    "verts": 606
+   },
+   "bones": 22,
+   "clips": {
+    "sit": {
+     "seconds": 3.0,
+     "fps": 8,
+     "frames": 24,
+     "loop": true
+    },
+    "leap": {
+     "seconds": 0.583,
+     "fps": 24,
+     "frames": 15,
+     "loop": false,
+     "root_travel": [
+      0.0,
+      0.0,
+      -0.34
+     ]
+    },
+    "swim": {
+     "seconds": 1.083,
+     "fps": 12,
+     "frames": 13,
+     "loop": true
+    }
+   },
+   "notes": "leap carries the root 0.34 m forward (-Z) and lands in the sit pose: add that to the frog position when the clip ends."
+  },
+  "damselfly": {
+   "name": "Ebony jewelwing",
+   "real_size": "0.05 m body",
+   "files": [
+    "damselfly.png",
+    "damselfly_lod0.npz",
+    "damselfly_lod1.npz",
+    "damselfly_n.png"
+   ],
+   "double_sided": true,
+   "roughness": 0.35,
+   "texture": 256,
+   "alpha_cutout": true,
+   "lod0": {
+    "tris": 392,
+    "verts": 296
+   },
+   "bind_bounds": [
+    [
+     -0.027899999171495438,
+     0.00019999999494757503,
+     -0.012900000438094139
+    ],
+    [
+     0.027899999171495438,
+     0.024700000882148743,
+     0.03849999979138374
+    ]
+   ],
+   "lod1": {
+    "tris": 118,
+    "verts": 124
+   },
+   "notes": "no skeleton. ext[0]: 128 = still, above 128 = right wings, below = left; |ext0-128|/127 is 0 at the hinge .. 1 at the tip. ext[1] 255 = hind wings (lag them a little). Hinge line x=0, y=0.0154. Wings are modelled 22 degrees up; perched rest = rotate each side a further ~60 degrees up about the hinge (wings closed over the back); flight = +-45 degrees at 10-15 Hz."
+  },
+  "strider": {
+   "name": "Water strider",
+   "real_size": "0.015 m body, legs span 0.05 m",
+   "files": [
+    "strider.png",
+    "strider_lod0.npz",
+    "strider_lod1.npz",
+    "strider_n.png"
+   ],
+   "double_sided": false,
+   "roughness": 0.6,
+   "texture": 128,
+   "alpha_cutout": false,
+   "lod0": {
+    "tris": 194,
+    "verts": 156
+   },
+   "bind_bounds": [
+    [
+     -0.025100000202655792,
+     0.0,
+     -0.01759999990463257
+    ],
+    [
+     0.025100000202655792,
+     0.00800000037997961,
+     0.020099999383091927
+    ]
+   ],
+   "lod1": {
+    "tris": 84,
+    "verts": 84
+   },
+   "notes": "no skeleton. y=0 is the water surface. ext[0] 0 body, 85 front, 170 middle (rowing) , 255 hind legs; ext[1] 0 hip .. 255 foot; ext[2] 255 = right side."
+  },
+  "kingfisher": {
+   "name": "Belted kingfisher (female)",
+   "real_size": "0.30 m",
+   "files": [
+    "kingfisher.png",
+    "kingfisher_lod0.npz",
+    "kingfisher_lod1.npz",
+    "kingfisher_n.png",
+    "kingfisher_rig.json"
+   ],
+   "double_sided": true,
+   "roughness": 0.88,
+   "texture": 512,
+   "alpha_cutout": true,
+   "lod0": {
+    "tris": 3310,
+    "verts": 2582
+   },
+   "bind_bounds": [
+    [
+     -0.2379000037908554,
+     -0.03610000014305115,
+     -0.10610000044107437
+    ],
+    [
+     0.2379000037908554,
+     0.17090000212192535,
+     0.08940000087022781
+    ]
+   ],
+   "lod1": {
+    "tris": 700,
+    "verts": 792
+   },
+   "bones": 31,
+   "clips": {
+    "perch": {
+     "seconds": 5.0,
+     "fps": 8,
+     "frames": 40,
+     "loop": true
+    },
+    "dive_ready": {
+     "seconds": 1.167,
+     "fps": 12,
+     "frames": 15,
+     "loop": false
+    },
+    "fly": {
+     "seconds": 0.458,
+     "fps": 24,
+     "frames": 11,
+     "loop": true
+    }
+   },
+   "notes": "origin is where the feet grip: the tail hangs a little below y=0, so put her on a branch, root or snag, not on flat ground. dive_ready holds its last frame. fly at about 9 m/s."
+  },
+  "deer": {
+   "name": "White-tailed doe",
+   "real_size": "0.95 m at the shoulder",
+   "files": [
+    "deer.png",
+    "deer_lod0.npz",
+    "deer_lod1.npz",
+    "deer_n.png",
+    "deer_rig.json"
+   ],
+   "double_sided": false,
+   "roughness": 0.85,
+   "texture": 1024,
+   "alpha_cutout": false,
+   "lod0": {
+    "tris": 8046,
+    "verts": 5310
+   },
+   "bind_bounds": [
+    [
+     -0.15929999947547913,
+     -0.002199999988079071,
+     -0.8131999969482422
+    ],
+    [
+     0.15929999947547913,
+     1.2684999704360962,
+     0.5232999920845032
+    ]
+   ],
+   "lod1": {
+    "tris": 1612,
+    "verts": 1470
+   },
+   "bones": 36,
+   "clips": {
+    "stand": {
+     "seconds": 7.0,
+     "fps": 8,
+     "frames": 56,
+     "loop": true
+    },
+    "drink": {
+     "seconds": 5.0,
+     "fps": 8,
+     "frames": 41,
+     "loop": false
+    },
+    "alert": {
+     "seconds": 1.2,
+     "fps": 15,
+     "frames": 19,
+     "loop": false
+    },
+    "bound": {
+     "seconds": 0.714,
+     "fps": 28,
+     "frames": 20,
+     "loop": true,
+     "speed_m_s": 5.04
+    }
+   },
+   "notes": "drink reaches y=0 about 0.5 m ahead of the origin. alert holds its last frame. bound stays in place: move at the given speed."
+  }
+ }
+}

@@ -1,0 +1,1319 @@
+{
+ "about": "Plants below head height, late October, North Texas creek. Metres, Y up, origin at ground level (hanging plants: where they are rooted, wall at z=0, facing +Z).",
+ "atlas": {
+  "colour": "plants.png",
+  "extra": "plants_n.png",
+  "size": 2048,
+  "alpha_cut": 0.42,
+  "note": "colour is sRGB with the cut-out in alpha. extra: R,G = tangent bump (+X right, +Y up the picture), B = light passing through (1 = thin leaf, 0 = wood). Bumps: z = sqrt(1-x*x-y*y)."
+ },
+ "ext": [
+  "sway 0 root .. 255 tip",
+  "random phase per stem",
+  "sky openness 255 = open",
+  "hue shift per blade, 128 = none (suggested: hue +-0.35 rad at the ends, brightness +-35%)"
+ ],
+ "drawing": [
+  "Draw both sides. Do NOT flip the vertex normals on back faces: they lean upward on purpose so clumps shade softly. Triangles wind so the front face agrees with the vertex normal.",
+  "Light through leaves: when the sun is behind the face you see, add pow(colour,.8)*(1.12,1.05,.55)*sun*B*0.75*max(0,-dot(face normal toward eye, sun)). This is what makes them glow.",
+  "Discard alpha below .42 (or alpha to coverage). Keep mipmaps on, anisotropy 4 or more.",
+  "Sky light: multiply by .18+.82*open*open."
+ ],
+ "lod": "lod0 within about 5 m, lod1 to about 14 m, lod2 beyond. lod2 are cards showing a small picture (im_ tiles) of the same plant.",
+ "plants": {
+  "seaoats_a": {
+   "files": [
+    "seaoats_a_lod0.npz",
+    "seaoats_a_lod1.npz",
+    "seaoats_a_lod2.npz"
+   ],
+   "triangles": [
+    1430,
+    210,
+    12
+   ],
+   "vertices": [
+    1646,
+    326,
+    18
+   ],
+   "height": 0.844,
+   "radius": 0.321,
+   "box_min": [
+    -0.23199999332427979,
+    -0.0010000000474974513,
+    -0.2460000067949295
+   ],
+   "box_max": [
+    0.257999986410141,
+    0.843999981880188,
+    0.35600000619888306
+   ],
+   "grows": "shaded bank, wet edge",
+   "spacing": 0.35
+  },
+  "seaoats_b": {
+   "files": [
+    "seaoats_b_lod0.npz",
+    "seaoats_b_lod1.npz",
+    "seaoats_b_lod2.npz"
+   ],
+   "triangles": [
+    1130,
+    166,
+    12
+   ],
+   "vertices": [
+    1298,
+    258,
+    18
+   ],
+   "height": 1.023,
+   "radius": 0.206,
+   "box_min": [
+    -0.25600001215934753,
+    -0.0,
+    -0.2840000092983246
+   ],
+   "box_max": [
+    0.20600000023841858,
+    1.0230000019073486,
+    0.26100000739097595
+   ],
+   "grows": "shaded bank, wet edge",
+   "spacing": 0.35
+  },
+  "seaoats_c": {
+   "files": [
+    "seaoats_c_lod0.npz",
+    "seaoats_c_lod1.npz",
+    "seaoats_c_lod2.npz"
+   ],
+   "triangles": [
+    1280,
+    188,
+    12
+   ],
+   "vertices": [
+    1472,
+    292,
+    18
+   ],
+   "height": 0.67,
+   "radius": 0.299,
+   "box_min": [
+    -0.2619999945163727,
+    -0.0010000000474974513,
+    -0.2029999941587448
+   ],
+   "box_max": [
+    0.2669999897480011,
+    0.6700000166893005,
+    0.33799999952316284
+   ],
+   "grows": "shaded bank, wet edge",
+   "spacing": 0.35
+  },
+  "bunchgrass_a": {
+   "files": [
+    "bunchgrass_a_lod0.npz",
+    "bunchgrass_a_lod1.npz",
+    "bunchgrass_a_lod2.npz"
+   ],
+   "triangles": [
+    1398,
+    216,
+    12
+   ],
+   "vertices": [
+    1356,
+    324,
+    18
+   ],
+   "height": 0.828,
+   "radius": 0.293,
+   "box_min": [
+    -0.4009999930858612,
+    -0.0,
+    -0.32100000977516174
+   ],
+   "box_max": [
+    0.29100000858306885,
+    0.828000009059906,
+    0.3889999985694885
+   ],
+   "grows": "sunny gravel, dry bank top",
+   "spacing": 0.45
+  },
+  "bunchgrass_b": {
+   "files": [
+    "bunchgrass_b_lod0.npz",
+    "bunchgrass_b_lod1.npz",
+    "bunchgrass_b_lod2.npz"
+   ],
+   "triangles": [
+    1228,
+    191,
+    12
+   ],
+   "vertices": [
+    1175,
+    277,
+    18
+   ],
+   "height": 1.207,
+   "radius": 0.405,
+   "box_min": [
+    -0.47999998927116394,
+    -0.0,
+    -0.48899999260902405
+   ],
+   "box_max": [
+    0.531000018119812,
+    1.2070000171661377,
+    0.5830000042915344
+   ],
+   "grows": "bank top, sunny gravel",
+   "spacing": 0.6
+  },
+  "shortgrass_a": {
+   "files": [
+    "shortgrass_a_lod0.npz",
+    "shortgrass_a_lod1.npz",
+    "shortgrass_a_lod2.npz"
+   ],
+   "triangles": [
+    560,
+    84,
+    12
+   ],
+   "vertices": [
+    560,
+    140,
+    18
+   ],
+   "height": 0.179,
+   "radius": 0.159,
+   "box_min": [
+    -0.1940000057220459,
+    0.0,
+    -0.15000000596046448
+   ],
+   "box_max": [
+    0.19200000166893005,
+    0.17900000512599945,
+    0.16699999570846558
+   ],
+   "grows": "bank, sunny gravel, between stones",
+   "spacing": 0.16
+  },
+  "sedge_a": {
+   "files": [
+    "sedge_a_lod0.npz",
+    "sedge_a_lod1.npz",
+    "sedge_a_lod2.npz"
+   ],
+   "triangles": [
+    1152,
+    224,
+    12
+   ],
+   "vertices": [
+    1024,
+    288,
+    18
+   ],
+   "height": 0.423,
+   "radius": 0.314,
+   "box_min": [
+    -0.35199999809265137,
+    0.0,
+    -0.3479999899864197
+   ],
+   "box_max": [
+    0.39399999380111694,
+    0.4230000078678131,
+    0.39800000190734863
+   ],
+   "grows": "wet edge, shaded bank",
+   "spacing": 0.3
+  },
+  "waterwillow_a": {
+   "files": [
+    "waterwillow_a_lod0.npz",
+    "waterwillow_a_lod1.npz",
+    "waterwillow_a_lod2.npz"
+   ],
+   "triangles": [
+    840,
+    196,
+    12
+   ],
+   "vertices": [
+    1036,
+    322,
+    18
+   ],
+   "height": 0.589,
+   "radius": 0.262,
+   "box_min": [
+    -0.28299999237060547,
+    -0.0010000000474974513,
+    -0.25200000405311584
+   ],
+   "box_max": [
+    0.24699999392032623,
+    0.5889999866485596,
+    0.26600000262260437
+   ],
+   "grows": "water, wet edge, gravel bar (colonies, stems stand in up to 15 cm of water)",
+   "spacing": 0.22
+  },
+  "waterwillow_b": {
+   "files": [
+    "waterwillow_b_lod0.npz",
+    "waterwillow_b_lod1.npz",
+    "waterwillow_b_lod2.npz"
+   ],
+   "triangles": [
+    960,
+    224,
+    12
+   ],
+   "vertices": [
+    1184,
+    368,
+    18
+   ],
+   "height": 0.472,
+   "radius": 0.309,
+   "box_min": [
+    -0.35199999809265137,
+    -0.0010000000474974513,
+    -0.2549999952316284
+   ],
+   "box_max": [
+    0.3009999990463257,
+    0.47200000286102295,
+    0.26600000262260437
+   ],
+   "grows": "water, wet edge, gravel bar (colonies)",
+   "spacing": 0.24
+  },
+  "horsetail_a": {
+   "files": [
+    "horsetail_a_lod0.npz",
+    "horsetail_a_lod1.npz",
+    "horsetail_a_lod2.npz"
+   ],
+   "triangles": [
+    468,
+    54,
+    12
+   ],
+   "vertices": [
+    416,
+    90,
+    18
+   ],
+   "height": 0.637,
+   "radius": 0.182,
+   "box_min": [
+    -0.18000000715255737,
+    -0.0010000000474974513,
+    -0.17299999296665192
+   ],
+   "box_max": [
+    0.1469999998807907,
+    0.6370000243186951,
+    0.20100000500679016
+   ],
+   "grows": "wet edge, wet gravel",
+   "spacing": 0.2
+  },
+  "cattail_a": {
+   "files": [
+    "cattail_a_lod0.npz",
+    "cattail_a_lod1.npz",
+    "cattail_a_lod2.npz"
+   ],
+   "triangles": [
+    1004,
+    255,
+    12
+   ],
+   "vertices": [
+    865,
+    284,
+    18
+   ],
+   "height": 1.921,
+   "radius": 0.376,
+   "box_min": [
+    -0.4490000009536743,
+    -0.0,
+    -0.3529999852180481
+   ],
+   "box_max": [
+    0.4350000023841858,
+    1.9210000038146973,
+    0.3799999952316284
+   ],
+   "grows": "water (to 30 cm), wet edge",
+   "spacing": 0.55
+  },
+  "fern_a": {
+   "files": [
+    "fern_a_lod0.npz",
+    "fern_a_lod1.npz",
+    "fern_a_lod2.npz"
+   ],
+   "triangles": [
+    680,
+    168,
+    8
+   ],
+   "vertices": [
+    612,
+    168,
+    12
+   ],
+   "height": 0.067,
+   "radius": 0.363,
+   "box_min": [
+    -0.2919999957084656,
+    -0.2930000126361847,
+    -0.0430000014603138
+   ],
+   "box_max": [
+    0.3630000054836273,
+    0.06700000166893005,
+    0.33399999141693115
+   ],
+   "grows": "wall (seeps in limestone); hangs, wall at z=0, origin = where it is rooted",
+   "spacing": 0.3,
+   "hangs_down": 0.29,
+   "wall": "wall at z=0, plant toward +Z"
+  },
+  "fern_b": {
+   "files": [
+    "fern_b_lod0.npz",
+    "fern_b_lod1.npz",
+    "fern_b_lod2.npz"
+   ],
+   "triangles": [
+    816,
+    132,
+    12
+   ],
+   "vertices": [
+    595,
+    132,
+    18
+   ],
+   "height": 0.35,
+   "radius": 0.532,
+   "box_min": [
+    -0.5130000114440918,
+    0.0020000000949949026,
+    -0.4490000009536743
+   ],
+   "box_max": [
+    0.4440000057220459,
+    0.3499999940395355,
+    0.4690000116825104
+   ],
+   "grows": "shaded bank, wet edge, ledges and foot of walls",
+   "spacing": 0.55
+  },
+  "forb_a": {
+   "files": [
+    "forb_a_lod0.npz",
+    "forb_a_lod1.npz",
+    "forb_a_lod2.npz"
+   ],
+   "triangles": [
+    900,
+    180,
+    12
+   ],
+   "vertices": [
+    895,
+    270,
+    18
+   ],
+   "height": 0.863,
+   "radius": 0.261,
+   "box_min": [
+    -0.30300000309944153,
+    -0.0010000000474974513,
+    -0.29899999499320984
+   ],
+   "box_max": [
+    0.1720000058412552,
+    0.8629999756813049,
+    0.2070000022649765
+   ],
+   "grows": "shaded bank, wood edge",
+   "spacing": 0.5
+  },
+  "forb_b": {
+   "files": [
+    "forb_b_lod0.npz",
+    "forb_b_lod1.npz",
+    "forb_b_lod2.npz"
+   ],
+   "triangles": [
+    1104,
+    180,
+    12
+   ],
+   "vertices": [
+    1230,
+    288,
+    18
+   ],
+   "height": 0.857,
+   "radius": 0.187,
+   "box_min": [
+    -0.1509999930858612,
+    -0.0010000000474974513,
+    -0.17800000309944153
+   ],
+   "box_max": [
+    0.15600000321865082,
+    0.8569999933242798,
+    0.21400000154972076
+   ],
+   "grows": "bank top, sunny bank",
+   "spacing": 0.45
+  },
+  "aster_a": {
+   "files": [
+    "aster_a_lod0.npz",
+    "aster_a_lod1.npz",
+    "aster_a_lod2.npz"
+   ],
+   "triangles": [
+    656,
+    132,
+    12
+   ],
+   "vertices": [
+    840,
+    264,
+    18
+   ],
+   "height": 0.388,
+   "radius": 0.311,
+   "box_min": [
+    -0.28600001335144043,
+    -0.019999999552965164,
+    -0.28200000524520874
+   ],
+   "box_max": [
+    0.3070000112056732,
+    0.3880000114440918,
+    0.32600000500679016
+   ],
+   "grows": "sunny bank, bank top, between stones",
+   "spacing": 0.4
+  },
+  "creeper_a": {
+   "files": [
+    "creeper_a_lod0.npz",
+    "creeper_a_lod1.npz",
+    "creeper_a_lod2.npz"
+   ],
+   "triangles": [
+    1700,
+    362,
+    24
+   ],
+   "vertices": [
+    1800,
+    540,
+    20
+   ],
+   "height": 0.011,
+   "radius": 0.724,
+   "box_min": [
+    -0.7960000038146973,
+    -1.7139999866485596,
+    -0.0729999989271164
+   ],
+   "box_max": [
+    0.8220000267028809,
+    0.010999999940395355,
+    0.29100000858306885
+   ],
+   "grows": "wall, hangs over a bank edge or a fallen trunk; wall at z=0, bulges toward +Z",
+   "spacing": 1.0,
+   "hangs_down": 1.71,
+   "wall": "wall at z=0, plant toward +Z"
+  },
+  "grapevine_a": {
+   "files": [
+    "grapevine_a_lod0.npz",
+    "grapevine_a_lod1.npz",
+    "grapevine_a_lod2.npz"
+   ],
+   "triangles": [
+    696,
+    82,
+    16
+   ],
+   "vertices": [
+    634,
+    144,
+    20
+   ],
+   "height": 0.003,
+   "radius": 0.429,
+   "box_min": [
+    -0.4350000023841858,
+    -2.7990000247955322,
+    -0.07999999821186066
+   ],
+   "box_max": [
+    0.4189999997615814,
+    0.003000000026077032,
+    0.40799999237060547
+   ],
+   "grows": "wall, hangs from branches and undercut banks; hangs down from y=0",
+   "spacing": 1.5,
+   "hangs_down": 2.8,
+   "wall": "wall at z=0, plant toward +Z"
+  },
+  "ivy_ground_a": {
+   "files": [
+    "ivy_ground_a_lod0.npz",
+    "ivy_ground_a_lod1.npz",
+    "ivy_ground_a_lod2.npz"
+   ],
+   "triangles": [
+    792,
+    120,
+    18
+   ],
+   "vertices": [
+    1060,
+    240,
+    16
+   ],
+   "height": 0.104,
+   "radius": 0.446,
+   "box_min": [
+    -0.3790000081062317,
+    0.006000000052154064,
+    -0.4320000112056732
+   ],
+   "box_max": [
+    0.5059999823570251,
+    0.10400000214576721,
+    0.40700000524520874
+   ],
+   "grows": "shaded bank, foot of walls and trunks",
+   "spacing": 0.6
+  },
+  "moss_a": {
+   "files": [
+    "moss_a_lod0.npz",
+    "moss_a_lod1.npz",
+    "moss_a_lod2.npz"
+   ],
+   "triangles": [
+    630,
+    100,
+    24
+   ],
+   "vertices": [
+    689,
+    101,
+    17
+   ],
+   "height": 0.038,
+   "radius": 0.073,
+   "box_min": [
+    -0.07400000095367432,
+    -0.012000000104308128,
+    -0.06700000166893005
+   ],
+   "box_max": [
+    0.08100000023841858,
+    0.03799999877810478,
+    0.07000000029802322
+   ],
+   "grows": "wet stones, ledges, foot of trunks (sit it 1 cm into the stone; stretch it to fit)",
+   "spacing": 0.1
+  },
+  "litter_a": {
+   "files": [
+    "litter_a_lod0.npz",
+    "litter_a_lod1.npz",
+    "litter_a_lod2.npz"
+   ],
+   "triangles": [
+    492,
+    80,
+    8
+   ],
+   "vertices": [
+    507,
+    160,
+    9
+   ],
+   "height": 0.065,
+   "radius": 0.311,
+   "box_min": [
+    -0.30000001192092896,
+    0.0020000000949949026,
+    -0.28999999165534973
+   ],
+   "box_max": [
+    0.3109999895095825,
+    0.06499999761581421,
+    0.2750000059604645
+   ],
+   "grows": "anywhere leaves gather: foot of ledges, eddies, between stones",
+   "spacing": 0.45
+  },
+  "litter_b": {
+   "files": [
+    "litter_b_lod0.npz",
+    "litter_b_lod1.npz",
+    "litter_b_lod2.npz"
+   ],
+   "triangles": [
+    548,
+    102,
+    8
+   ],
+   "vertices": [
+    585,
+    204,
+    9
+   ],
+   "height": 0.044,
+   "radius": 0.289,
+   "box_min": [
+    -0.32499998807907104,
+    0.0020000000949949026,
+    -0.22100000083446503
+   ],
+   "box_max": [
+    0.2930000126361847,
+    0.04399999976158142,
+    0.2329999953508377
+   ],
+   "grows": "same; under elm and pecan",
+   "spacing": 0.4
+  },
+  "litter_c": {
+   "files": [
+    "litter_c_lod0.npz",
+    "litter_c_lod1.npz",
+    "litter_c_lod2.npz"
+   ],
+   "triangles": [
+    476,
+    80,
+    8
+   ],
+   "vertices": [
+    495,
+    160,
+    9
+   ],
+   "height": 0.044,
+   "radius": 0.324,
+   "box_min": [
+    -0.33500000834465027,
+    0.0020000000949949026,
+    -0.2619999945163727
+   ],
+   "box_max": [
+    0.36500000953674316,
+    0.04399999976158142,
+    0.26100000739097595
+   ],
+   "grows": "same; under oaks",
+   "spacing": 0.45
+  },
+  "sticks_a": {
+   "files": [
+    "sticks_a_lod0.npz",
+    "sticks_a_lod1.npz",
+    "sticks_a_lod2.npz"
+   ],
+   "triangles": [
+    774,
+    126,
+    24
+   ],
+   "vertices": [
+    582,
+    132,
+    36
+   ],
+   "height": 0.048,
+   "radius": 0.236,
+   "box_min": [
+    -0.15600000321865082,
+    -0.008999999612569809,
+    -0.21400000154972076
+   ],
+   "box_max": [
+    0.17100000381469727,
+    0.04800000041723251,
+    0.22599999606609344
+   ],
+   "grows": "gravel bars, foot of banks, caught on stones",
+   "spacing": 0.8
+  },
+  "sticks_b": {
+   "files": [
+    "sticks_b_lod0.npz",
+    "sticks_b_lod1.npz",
+    "sticks_b_lod2.npz"
+   ],
+   "triangles": [
+    516,
+    82,
+    16
+   ],
+   "vertices": [
+    388,
+    84,
+    24
+   ],
+   "height": 0.037,
+   "radius": 0.208,
+   "box_min": [
+    -0.18199999630451202,
+    -0.006000000052154064,
+    -0.17499999701976776
+   ],
+   "box_max": [
+    0.20200000703334808,
+    0.03700000047683716,
+    0.24199999868869781
+   ],
+   "grows": "same",
+   "spacing": 0.8
+  },
+  "seedling_a": {
+   "files": [
+    "seedling_a_lod0.npz",
+    "seedling_a_lod1.npz",
+    "seedling_a_lod2.npz"
+   ],
+   "triangles": [
+    180,
+    42,
+    20
+   ],
+   "vertices": [
+    198,
+    84,
+    40
+   ],
+   "height": 0.122,
+   "radius": 0.073,
+   "box_min": [
+    -0.06599999964237213,
+    -0.0,
+    -0.0560000017285347
+   ],
+   "box_max": [
+    0.07400000095367432,
+    0.12200000137090683,
+    0.050999999046325684
+   ],
+   "grows": "damp soil, gravel, cracks in stone",
+   "spacing": 0.12
+  }
+ },
+ "tiles": {
+  "bl_oat": {
+   "x": 5,
+   "y": 5,
+   "w": 56,
+   "h": 700
+  },
+  "st_horsetail": {
+   "x": 71,
+   "y": 5,
+   "w": 32,
+   "h": 700
+  },
+  "bl_sedge": {
+   "x": 113,
+   "y": 5,
+   "w": 40,
+   "h": 700
+  },
+  "bl_cattail": {
+   "x": 163,
+   "y": 5,
+   "w": 48,
+   "h": 700
+  },
+  "st_green": {
+   "x": 221,
+   "y": 5,
+   "w": 20,
+   "h": 700
+  },
+  "bl_russet": {
+   "x": 251,
+   "y": 5,
+   "w": 40,
+   "h": 700
+  },
+  "bl_tan": {
+   "x": 301,
+   "y": 5,
+   "w": 40,
+   "h": 700
+  },
+  "bl_gold": {
+   "x": 351,
+   "y": 5,
+   "w": 40,
+   "h": 700
+  },
+  "st_dark": {
+   "x": 401,
+   "y": 5,
+   "w": 16,
+   "h": 700
+  },
+  "st_straw": {
+   "x": 427,
+   "y": 5,
+   "w": 20,
+   "h": 700
+  },
+  "fern_hair": {
+   "x": 457,
+   "y": 5,
+   "w": 270,
+   "h": 620
+  },
+  "bl_green": {
+   "x": 737,
+   "y": 5,
+   "w": 40,
+   "h": 700
+  },
+  "fern_wood": {
+   "x": 787,
+   "y": 5,
+   "w": 250,
+   "h": 720
+  },
+  "st_vine": {
+   "x": 1047,
+   "y": 5,
+   "w": 36,
+   "h": 700
+  },
+  "st_twig": {
+   "x": 1093,
+   "y": 5,
+   "w": 36,
+   "h": 700
+  },
+  "st_russet": {
+   "x": 1139,
+   "y": 5,
+   "w": 20,
+   "h": 700
+  },
+  "bs_plume1": {
+   "x": 1169,
+   "y": 5,
+   "w": 78,
+   "h": 440
+  },
+  "bs_plume2": {
+   "x": 1257,
+   "y": 5,
+   "w": 78,
+   "h": 440
+  },
+  "sw_panicle": {
+   "x": 1345,
+   "y": 5,
+   "w": 230,
+   "h": 520
+  },
+  "gr_plume2": {
+   "x": 1585,
+   "y": 5,
+   "w": 170,
+   "h": 380
+  },
+  "gr_plume1": {
+   "x": 1765,
+   "y": 5,
+   "w": 170,
+   "h": 380
+  },
+  "ww_leaf1": {
+   "x": 1945,
+   "y": 5,
+   "w": 44,
+   "h": 380
+  },
+  "im_creeper_a": {
+   "x": 1585,
+   "y": 395,
+   "w": 250,
+   "h": 372
+  },
+  "im_grapevine_a": {
+   "x": 1845,
+   "y": 395,
+   "w": 130,
+   "h": 420
+  },
+  "ww_leaf2": {
+   "x": 1999,
+   "y": 5,
+   "w": 44,
+   "h": 380
+  },
+  "oat_spray": {
+   "x": 1345,
+   "y": 535,
+   "w": 200,
+   "h": 380
+  },
+  "po_leaf": {
+   "x": 457,
+   "y": 635,
+   "w": 170,
+   "h": 270
+  },
+  "cr_leaf1": {
+   "x": 5,
+   "y": 715,
+   "w": 276,
+   "h": 276
+  },
+  "ro_leaf1": {
+   "x": 787,
+   "y": 735,
+   "w": 200,
+   "h": 290
+  },
+  "cr_leaf3": {
+   "x": 1555,
+   "y": 777,
+   "w": 256,
+   "h": 262
+  },
+  "sy_leaf2": {
+   "x": 997,
+   "y": 735,
+   "w": 270,
+   "h": 276
+  },
+  "sy_leaf1": {
+   "x": 5,
+   "y": 1001,
+   "w": 286,
+   "h": 290
+  },
+  "cr_leaf2": {
+   "x": 457,
+   "y": 915,
+   "w": 276,
+   "h": 276
+  },
+  "gv_leaf1": {
+   "x": 997,
+   "y": 1021,
+   "w": 276,
+   "h": 280
+  },
+  "fw_leaf2": {
+   "x": 1821,
+   "y": 825,
+   "w": 170,
+   "h": 300
+  },
+  "ro_leaf2": {
+   "x": 1345,
+   "y": 925,
+   "w": 200,
+   "h": 290
+  },
+  "as_sprig": {
+   "x": 787,
+   "y": 1035,
+   "w": 170,
+   "h": 290
+  },
+  "im_cattail_a": {
+   "x": 1555,
+   "y": 1049,
+   "w": 170,
+   "h": 290
+  },
+  "gr_leaf1": {
+   "x": 1283,
+   "y": 455,
+   "w": 52,
+   "h": 280
+  },
+  "fw_leaf1": {
+   "x": 1821,
+   "y": 1135,
+   "w": 170,
+   "h": 300
+  },
+  "cat_fluff": {
+   "x": 457,
+   "y": 1201,
+   "w": 150,
+   "h": 230
+  },
+  "pe_leaf2": {
+   "x": 301,
+   "y": 715,
+   "w": 74,
+   "h": 240
+  },
+  "gv_leaf2": {
+   "x": 5,
+   "y": 1301,
+   "w": 262,
+   "h": 276
+  },
+  "ms_top": {
+   "x": 997,
+   "y": 1311,
+   "w": 230,
+   "h": 230
+  },
+  "gr_leaf2": {
+   "x": 385,
+   "y": 715,
+   "w": 52,
+   "h": 280
+  },
+  "pe_leaf1": {
+   "x": 301,
+   "y": 965,
+   "w": 74,
+   "h": 250
+  },
+  "im_bunchgrass_b": {
+   "x": 1345,
+   "y": 1225,
+   "w": 200,
+   "h": 210
+  },
+  "cat_head": {
+   "x": 385,
+   "y": 1005,
+   "w": 56,
+   "h": 256
+  },
+  "el_leaf2": {
+   "x": 617,
+   "y": 1201,
+   "w": 120,
+   "h": 200
+  },
+  "el_leaf1": {
+   "x": 301,
+   "y": 1271,
+   "w": 130,
+   "h": 210
+  },
+  "fw_head": {
+   "x": 457,
+   "y": 1441,
+   "w": 276,
+   "h": 220
+  },
+  "im_forb_b": {
+   "x": 787,
+   "y": 1335,
+   "w": 170,
+   "h": 205
+  },
+  "im_seaoats_a": {
+   "x": 1555,
+   "y": 1349,
+   "w": 200,
+   "h": 190
+  },
+  "oat_spk2": {
+   "x": 1345,
+   "y": 1445,
+   "w": 84,
+   "h": 190
+  },
+  "im_bunchgrass_a": {
+   "x": 1555,
+   "y": 1549,
+   "w": 200,
+   "h": 190
+  },
+  "im_forb_a": {
+   "x": 1821,
+   "y": 1445,
+   "w": 170,
+   "h": 205
+  },
+  "iv_leaf1": {
+   "x": 787,
+   "y": 1550,
+   "w": 170,
+   "h": 180
+  },
+  "im_seaoats_b": {
+   "x": 997,
+   "y": 1551,
+   "w": 200,
+   "h": 190
+  },
+  "im_waterwillow_a": {
+   "x": 277,
+   "y": 1491,
+   "w": 170,
+   "h": 180
+  },
+  "im_litter_a": {
+   "x": 5,
+   "y": 1587,
+   "w": 170,
+   "h": 170
+  },
+  "im_ivy_ground_a": {
+   "x": 457,
+   "y": 1671,
+   "w": 180,
+   "h": 180
+  },
+  "oat_spk1": {
+   "x": 1439,
+   "y": 1445,
+   "w": 84,
+   "h": 190
+  },
+  "im_seaoats_c": {
+   "x": 1345,
+   "y": 1645,
+   "w": 190,
+   "h": 180
+  },
+  "im_waterwillow_b": {
+   "x": 1821,
+   "y": 1660,
+   "w": 170,
+   "h": 180
+  },
+  "oat_spk3": {
+   "x": 1237,
+   "y": 1311,
+   "w": 72,
+   "h": 176
+  },
+  "im_litter_b": {
+   "x": 277,
+   "y": 1681,
+   "w": 170,
+   "h": 170
+  },
+  "im_aster_a": {
+   "x": 1555,
+   "y": 1749,
+   "w": 190,
+   "h": 170
+  },
+  "sd_leaf": {
+   "x": 1207,
+   "y": 1551,
+   "w": 110,
+   "h": 170
+  },
+  "im_litter_c": {
+   "x": 787,
+   "y": 1740,
+   "w": 170,
+   "h": 170
+  },
+  "im_horsetail_a": {
+   "x": 997,
+   "y": 1751,
+   "w": 150,
+   "h": 190
+  },
+  "im_fern_a": {
+   "x": 5,
+   "y": 1767,
+   "w": 190,
+   "h": 180
+  },
+  "as_flower1": {
+   "x": 1157,
+   "y": 1751,
+   "w": 124,
+   "h": 124
+  },
+  "iv_leaf2": {
+   "x": 1345,
+   "y": 1835,
+   "w": 150,
+   "h": 160
+  },
+  "as_leaf": {
+   "x": 2001,
+   "y": 395,
+   "w": 28,
+   "h": 130
+  },
+  "as_flower2": {
+   "x": 1821,
+   "y": 1850,
+   "w": 124,
+   "h": 124
+  },
+  "im_sedge_a": {
+   "x": 277,
+   "y": 1861,
+   "w": 190,
+   "h": 120
+  },
+  "im_fern_b": {
+   "x": 477,
+   "y": 1861,
+   "w": 200,
+   "h": 130
+  },
+  "as_flower3": {
+   "x": 1157,
+   "y": 1885,
+   "w": 110,
+   "h": 110
+  },
+  "im_shortgrass_a": {
+   "x": 787,
+   "y": 1920,
+   "w": 150,
+   "h": 96
+  },
+  "ms_fuzz": {
+   "x": 1505,
+   "y": 1929,
+   "w": 250,
+   "h": 84
+  }
+ }
+}
