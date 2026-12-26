@@ -2,9 +2,10 @@
    around it, and measures what the creek did. Fast enough for software GL.
 
      node tools/flume.js bends --years 6 --dx 2 --out /tmp/flume        run one set-up, print numbers, save pictures
-     node tools/flume.js bends --years 6 --set feed=0,bend=0            change sim.phys for the run ("what if")
+     node tools/flume.js bends --years 6 --set bend=0,bankBend=0        change sim.phys for the run ("what if")
+     other switches: --weather normal|gentle|wild|steady  --seed 7  --noseeds  --nostones  --every 5 (numbers every 5 years)
 
-   As a library: const F = require('./flume.js'); const f = await F.open({setup, dx, phys}); await f.year({peak}); await f.measure();
+   As a library: const F = require('./flume.js'); const f = await F.open({setup, dx, phys}); await f.year(); await f.measure();
    await f.picture(file); await f.close(); */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -15,57 +16,34 @@ const ROOT = path.resolve(__dirname, '..');
 /** Everything here runs inside the page. */
 function pageSetup(o) {
   const cv = document.createElement('canvas'), gl = cv.getContext('webgl2'); gl.getExtension('EXT_color_buffer_float');
-  const w = Creek.benchWorld(o.setup, o.dx), sim = new Creek.Sim(gl, w); Object.assign(sim.phys, o.phys || {});
-  const n = w.nx * w.ny, src = w.meta.sources.main, F = window.F = { sim, w, year: 0, simT: 0, outMud: 0 };
-  F.T0 = sim.readTerrain(); F.G0 = sim.readLoose();
-  F.flow = (Q, secs) => {
-    sim.setSources([{ x0: src.x0, x1: src.x1, y0: src.y0, y1: src.y1, rate: Q / ((src.x1 - src.x0) * (src.y1 - src.y0)) }]); sim.setDtFromFlow(Q);
-    const k = Math.max(1, Math.round(secs / sim.dt)); sim.step(k); F.simT += k * sim.dt; F.steps = (F.steps || 0) + k;
-  };
-  F.wet = () => F.flow(w.flow.base, 60);
-  /** One year = one flood: up to the peak, hold, and down again. Then seeds take. */
-  F.runYear = (y) => {
-    const base = w.flow.base, pk = y.peak || w.flow.bank, secs = y.secs || 420, N = 12, t0 = performance.now();
-    for (let i = 0; i < N; i++) { const u = (i + 0.5) / N; F.flow(base + (pk - base) * Math.min(1, u / 0.2, (1 - u) / 0.45), secs / N); }
-    F.flow(base, 40);
-    if (y.sprout !== 0) sim.sprout(y.sprout == null ? 0.10 : y.sprout, 0.3);
-    F.year++; sim.probe(1, 1); return performance.now() - t0;
-  };
+  const run = new Creek.BenchRun(gl, o.setup, { dx: o.dx, seed: o.seed, phys: o.phys }), sim = run.sim, w = run.world;
+  Object.assign(run.settings, { weather: 'steady' }, o.settings || {});
+  const F = window.F = { run, sim, w, T0: run.T0 };
+  F.runYear = () => { const t0 = performance.now(), y = Math.floor(run.year + 1e-6); run.sim.setDtFromFlow(run.setup.flow.bank); while (Math.floor(run.year + 1e-6) === y) run.advance(16); return performance.now() - t0; };
+  /** Everything run.measure() knows, and a few checks on the numbers themselves. */
   F.measure = () => {
-    const A = F.T0, Tn = sim.readTerrain(), G = sim.readLoose(), W = sim.readWater(), a = w.dx * w.dx, nx = w.nx, ny = w.ny, r = {};
-    let cut = 0, fill = 0, dv = 0, sus = 0, grav = 0, mud = 0, bad = 0, vmax = 0, neg = 0, rough = 0, rn = 0, wet = 0;
-    for (let i = 0; i < n; i++) {
-      const d = Tn[i * 4] - A[i * 4]; if (!isFinite(d) || !isFinite(W[i * 4])) { bad++; continue; }
-      if (d < 0) cut -= d; else fill += d; dv += d; sus += W[i * 4 + 1]; grav += G[i * 4]; mud += G[i * 4 + 1];
-      if (G[i * 4] + G[i * 4 + 1] > Tn[i * 4] - Tn[i * 4 + 1] + 1e-3) neg++;
-      if (Tn[i * 4] < Tn[i * 4 + 1] - 1e-3) neg++;
-      if (W[i * 4] > 0.1) { vmax = Math.max(vmax, Math.hypot(W[i * 4 + 2], W[i * 4 + 3])); }
-      const x = i % nx, y = (i / nx) | 0;
-      if (x > 1 && x < nx - 2 && y > 1 && y < ny - 2 && Math.abs(d) > 0.05) {     // sawtooth: how much a cell differs from the mean of its neighbours
-        const z = (k) => Tn[k * 4] - A[k * 4]; rough += Math.abs(z(i) - (z(i - 1) + z(i + 1) + z(i - nx) + z(i + nx)) / 4); rn++;
-      }
-      if (W[i * 4] > 0.08) wet++;
+    const r = run.measure(), Tn = sim.readTerrain(), G = sim.readLoose(), W = sim.readWater(), nx = w.nx, ny = w.ny; let neg = 0, vmax = 0, saw = 0, sn = 0;
+    const D = (k) => Tn[k * 4] - F.T0[k * 4];
+    for (let i = 0; i < nx * ny; i++) {
+      if (G[i * 4] + G[i * 4 + 1] > Tn[i * 4] - Tn[i * 4 + 1] + 2e-3 || Tn[i * 4] < Tn[i * 4 + 1] - 1e-3) neg++;
+      if (W[i * 4] > 0.1) vmax = Math.max(vmax, Math.hypot(W[i * 4 + 2], W[i * 4 + 3]));
+      const x = i % nx, y = (i / nx) | 0;      // sawtooth: neighbours flipping up, down, up, down across three steps in a row
+      if (x > 1 && x < nx - 2 && y > 2 && y < ny - 3 && Math.abs(D(i)) > 0.05) { sn++; const a = D(i) - D(i - 1), b = D(i + 1) - D(i), c = D(i + 2) - D(i + 1); if (a * b < 0 && b * c < 0 && Math.min(Math.abs(a), Math.abs(b), Math.abs(c)) > 0.12) saw++; }
     }
-    Object.assign(r, { year: F.year, cut: cut * a, fill: fill * a, net: dv * a, sus: sus * a * sim.phys.fac, gravel: grav * a, mud: mud * a, bad, neg, vmax, saw: rn ? rough / rn : 0, wetWidth: wet * a / Creek.BENCH.H });
-    // thalweg: the lowest wet cell in each row; the wet edges either side of it
-    const th = [], width = [];
-    for (let j = 0; j < ny; j++) { let b = 1e9, bi = -1; for (let i = 0; i < nx; i++) { const k = (j * nx + i) * 4; if (W[k] > 0.05 && Tn[k] < b) { b = Tn[k]; bi = i; } } th.push(bi); }
-    let L = 0, m = 0, lx = null, ly = 0; const step = Math.max(1, Math.round(6 / w.dx));
-    for (let j = 0; j < ny; j += step) if (th[j] >= 0) { let s = 0, c = 0; for (let q = Math.max(0, j - step); q <= Math.min(ny - 1, j + step); q++) if (th[q] >= 0) { s += th[q]; c++; } const x = s / c * w.dx, y = j * w.dx; if (lx != null) { L += Math.hypot(x - lx, y - ly); m += y - ly; } lx = x; ly = y; }
-    r.sinuosity = m ? L / m : 0; r.thalweg = th.filter((_, j) => j % step === 0).map((v) => +(v * w.dx).toFixed(0));
-    return r;
+    return Object.assign(r, { neg, vmax, saw: sn ? saw / sn : 0 });
   };
-  /** Ground change across the creek at each bend's sharpest point: + is the inside. */
+  /** At each bend's sharpest point (and just below it, where the push is hardest): how the bed changed on the inside and the outside half
+      of the channel, and how far the outside bank has moved back (m). */
   F.bends = () => {
-    const Tn = sim.readTerrain(), G = sim.readLoose(), out = [], line = w.meta.streams[0].pts, P = Creek.BENCH.setups[o.setup];
+    const Tn = sim.readTerrain(), G = sim.readLoose(), out = [], P = run.setup;
     const at = (a, x, y, c) => { const i = Math.min(w.nx - 1, Math.max(0, Math.floor(x / w.dx))), j = Math.min(w.ny - 1, Math.max(0, Math.floor(y / w.dx))); return a[(j * w.nx + i) * 4 + (c || 0)]; };
-    for (let y = 60; y < Creek.BENCH.H - 50; y++) {
+    for (let y = 50; y < run.mapH - 50; y++) {
       const x0 = P.line(y - 1), x1 = P.line(y), x2 = P.line(y + 1); if (!((x1 > x0 && x1 >= x2) || (x1 < x0 && x1 <= x2))) continue;
-      const ins = x1 > x0 ? -1 : 1; let bar = 0, outer = 0, nb = 0, no = 0, retreat = 0, gb = 0;       // the inside of the bend is the side the line curves toward
-      for (let yy = y - 14; yy <= y + 26; yy += w.dx) { const c = P.line(yy);
-        for (let s = 1; s <= P.half + 1; s += w.dx) { bar += at(Tn, c + ins * s, yy) - at(F.T0, c + ins * s, yy); gb += at(G, c + ins * s, yy); nb++; outer += at(Tn, c - ins * s, yy) - at(F.T0, c - ins * s, yy); no++; }
-        for (let s = P.half; s <= P.half + P.run + 25; s += w.dx) if (at(Tn, c - ins * s, yy) - at(F.T0, c - ins * s, yy) < -0.3) retreat += w.dx; }
-      out.push({ y, inside: +(bar / nb).toFixed(2), outside: +(outer / no).toFixed(2), retreat: +(retreat / (40 / w.dx + 1)).toFixed(1), gravelInside: +(gb / nb).toFixed(2) });
+      const ins = x1 > x0 ? -1 : 1; let bar = 0, outer = 0, nb = 0, retreat = 0, rows = 0;
+      for (let yy = y - 14; yy <= y + 26; yy += w.dx) { const c = P.line(yy); rows++;
+        for (let s = 1; s <= P.half + 1; s += w.dx) { bar += at(Tn, c + ins * s, yy) - at(F.T0, c + ins * s, yy); nb++; outer += at(Tn, c - ins * s, yy) - at(F.T0, c - ins * s, yy); }
+        for (let s = P.half + P.run; s <= P.half + P.run + 40; s += w.dx) if (at(Tn, c - ins * s, yy) - at(F.T0, c - ins * s, yy) < -0.3) retreat += w.dx; }
+      out.push({ y, inside: +(bar / nb).toFixed(3), outside: +(outer / nb).toFixed(3), retreat: +(retreat / rows).toFixed(2) });
     }
     return out;
   };
@@ -87,7 +65,6 @@ function pageSetup(o) {
     }
     g.putImageData(im, 0, 0); g.putImageData(i2, nx * s + 10, 0); return c.toDataURL('image/png');
   };
-  F.wet();
 }
 
 async function open(o) {
@@ -97,11 +74,11 @@ async function open(o) {
     const p = await b.newPage(), errors = [];
     p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await p.setContent('<title>flume</title>');
-    for (const f of ['config.js', 'core.js', 'sim.js', 'bench-world.js']) await p.addScriptTag({ content: fs.readFileSync(path.join(o.root || ROOT, 'src', f), 'utf8') });
+    for (const f of ['config.js', 'core.js', 'sim.js', 'bench-world.js', 'bench-core.js']) await p.addScriptTag({ content: fs.readFileSync(path.join(o.root || ROOT, 'src', f), 'utf8') });
     await p.evaluate(pageSetup, o);
     return {
       page: p, errors,
-      year: (y) => p.evaluate((v) => F.runYear(v), y || {}), flow: (Q, s) => p.evaluate(([q, t]) => F.flow(q, t), [Q, s]),
+      year: () => p.evaluate(() => F.runYear()),
       measure: () => p.evaluate(() => F.measure()), bends: () => p.evaluate(() => F.bends()), across: (y) => p.evaluate((v) => F.across(v), y),
       picture: async (file, scale) => { const u = await p.evaluate((s) => F.pic(s), scale || 3); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.from(u.split(',')[1], 'base64')); return file; },
       eval: (fn, a) => p.evaluate(fn, a), close: () => b.close()
@@ -111,14 +88,14 @@ async function open(o) {
 module.exports = { open };
 
 if (require.main === module) (async () => {
-  const a = process.argv.slice(2), get = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, setup = a[0] && !a[0].startsWith('--') ? a[0] : 'bends';
+  const a = process.argv.slice(2), has = (k) => a.includes('--' + k), get = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, setup = a[0] && !a[0].startsWith('--') ? a[0] : 'bends';
   const phys = {}; (get('set', '') || '').split(',').filter(Boolean).forEach((s) => { const [k, v] = s.split('='); phys[k] = +v; });
-  const years = +get('years', 4), out = get('out', '/tmp/creek-work/flume'), tag = get('tag', setup), every = +get('every', years), secs = +get('secs', 0) || undefined, t0 = Date.now();
-  const f = await open({ setup, dx: +get('dx', 2), phys });
+  const years = +get('years', 4), out = get('out', '/tmp/creek-work/flume'), tag = get('tag', setup), every = +get('every', years), t0 = Date.now();
+  const f = await open({ setup, dx: +get('dx', 2), phys, seed: +get('seed', 7), settings: { weather: get('weather', 'steady'), seeds: !has('noseeds'), stones: !has('nostones') } });
   try {
-    const show = (m) => console.log(JSON.stringify(m, (k, v) => typeof v === 'number' ? +v.toFixed(3) : v));
+    const show = (m) => { console.log(JSON.stringify(m, (k, v) => typeof v === 'number' ? +v.toFixed(3) : v)); };
     for (let y = 1; y <= years; y++) {
-      const ms = await f.year({ peak: +get('peak', 0) || undefined, secs, sprout: get('sprout') == null ? undefined : +get('sprout') });
+      const ms = await f.year();
       if (y % every === 0 || y === years) { const m = await f.measure(); m.msYear = Math.round(ms); show(m); await f.picture(path.join(out, tag + '-y' + y + '.png')); }
     }
     show(await f.bends()); console.log('errors', f.errors, 'wall', Math.round((Date.now() - t0) / 1000) + 's');

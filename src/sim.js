@@ -170,7 +170,7 @@ void main(){
 }`;
 
   FS.erode = HEAD + `
-uniform sampler2D u_T, u_W, u_M, u_B, u_G, u_H;
+uniform sampler2D u_T, u_W, u_M, u_B, u_G, u_H; uniform float u_soft;
 layout(location=0) out vec4 oT; layout(location=1) out vec4 oW; layout(location=2) out vec4 oG;
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy);
@@ -190,7 +190,7 @@ void main(){
     float hb = max(t.r - texelFetch(u_B,p,0).r, 0.12), gr = max(t.a, RESID[ci]);
     float protect = SURF[ci]*gr*clamp(ROOTD[ci]*max(t.a,0.3*RESID[ci]*3.)/hb, 0., 1.);
     float bare = 1. - smoothstep(0., ARMOUR, g.r);                                // a skin of gravel shields the soil under it
-    float soft = 1.3*(1.-protect), eroder = ERODE[soil]*(1.-protect)*(1.-SOM_ERODE*m.b)*bare;
+    float soft = 1.3*(1.-protect), eroder = u_soft*ERODE[soil]*(1.-protect)*(1.-SOM_ERODE*m.b)*bare;
     // sheet and rill wash on slopes: too fine for the grid to see, so it is added as a slope-driven term
     float capSheet = min(KSH*slope*d*eroder, 0.04*d);
     float cap = min(KC*excess*excess*(0.4+4.*min(sinA,0.15)), 0.25) * d + capSheet;
@@ -447,7 +447,7 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o = vec4(texelFetch(u_S,p,0).r + 
     this.nx = world.nx; this.ny = world.ny; this.dx = world.dx; this.meta = world.meta;
     this.dt = S.dtPerCell * this.dx;
     this.stepCount = 0;
-    this.progs = Sim._shared || (Sim._shared = {});
+    this.progs = Sim._progs.get(gl) || {}; Sim._progs.set(gl, this.progs);      // compiled programs are shared by every Sim on the same canvas
     this._fbos = {};
     const mk = (data, single) => this._tex(data, single);
     const z = () => null;
@@ -458,10 +458,12 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o = vec4(texelFetch(u_S,p,0).r + 
     };
     this.i = { T: 0, W: 0, F: 0, M: 0, C: 0, G: 0, H: 0 };
     this.initialGravel = world.gravel || null;
-    /** How this land behaves. fac: how many times faster than real the ground changes. gravel, bend, bankK, bankBend: see CONFIG.bed.
-        feed: 1 = the creek brings as many stones in at the top as it can carry, 0 = none (a dam upstream). srcMud: mud in the water
+    /** How this land behaves. fac: how many times faster than real the ground changes. soft: how easily
+        the soil itself (not the loose mud and stones on it) washes out. gravel, bend, bankK, bankBend: see CONFIG.bed.
+        feed: 1 = the creek brings as many stones in at the top as it can carry, 0 = none (a dam upstream); feedTo = how far
+        down from the top edge the bed is kept supplied (m). srcMud: mud in the water
         that comes in (m3 per m3). outSlope: the fall of the creek below the map. */
-    this.phys = { fac: 1, gravel: B.gravel, bend: B.bend, bankK: B.bankK, bankBend: B.bankBend, feed: 1, srcMud: 0, outSlope: B.outSlope };
+    this.phys = { fac: 1, soft: 1, gravel: B.gravel, bend: B.bend, bankK: B.bankK, bankBend: B.bankBend, feed: 1, srcMud: 0, outSlope: B.outSlope };
     if (world.phys) Object.assign(this.phys, world.phys);
     this.initialT = world.T; this.initialM = world.M;
     this.rain = 0; this.sources = [];
@@ -511,6 +513,7 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o = vec4(texelFetch(u_S,p,0).r + 
   };
   P._id = function (t) { if (!t.__id) t.__id = ++Sim._ids; return t.__id; };
   Sim._ids = 0;
+  Sim._progs = new WeakMap();
   P._prog = function (name) {
     if (this.progs[name]) return this.progs[name];
     const gl = this.gl;
@@ -593,13 +596,13 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o = vec4(texelFetch(u_S,p,0).r + 
         this.dt = dt * E;
         this._pass('shear', { u_W: this._cur('W'), u_H: this._cur('H') }, [this._nxt('H')]); this._flip('H');
         this._pass('erode', { u_T: this._cur('T'), u_W: this._cur('W'), u_M: this._cur('M'), u_B: this.tex.B, u_G: this._cur('G'), u_H: this._cur('H') },
-          [this._nxt('T'), this._nxt('W'), this._nxt('G')]);
+          [this._nxt('T'), this._nxt('W'), this._nxt('G')], (s) => s.f('u_soft', ph.soft));
         this._flip('T'); this._flip('W'); this._flip('G');
         this._pass('bed', { u_T: this._cur('T'), u_W: this._cur('W'), u_M: this._cur('M'), u_B: this.tex.B, u_G: this._cur('G'), u_H: this._cur('H'), u_I: this.tex.I },
           [this._nxt('T'), this._nxt('W'), this._nxt('G')], (s) => {
             s.f('u_rate', Math.min(1, S.slumpRate * S.morph * this.dt)); s.f('u_gravel', ph.gravel); s.f('u_bend', ph.bend);
             s.f('u_bankK', ph.bankK); s.f('u_bankBend', ph.bankBend); s.f('u_feed', fr ? ph.feed : 0);
-            s.v4('u_feedRect', src[0], src[1], src[2], src[3]);
+            const z = ph.feedTo ? ph.feedTo / dx : src[3]; s.v4('u_feedRect', src[0], src[1], src[2], z);
           });
         this._flip('T'); this._flip('W'); this._flip('G');
         this.dt = dt;

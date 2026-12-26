@@ -17,10 +17,10 @@
 
   // half = half the bed's width, run = how far the bank slopes back, deep = bed to bank top, fall = slope of the valley floor (m)
   const SETUPS = {
-    bends: { half: 5, run: 2.5, deep: 1.35, fall: 0.0060, gravel: 0.40, plants: 1, line: (y) => 120 + 26 * sstep(0, 60, y) * Math.sin((y - 20) / 150 * 2 * Math.PI), flow: { base: 2.0, bank: 24, flood: 46 } },
-    ditch: { half: 3.5, run: 2.2, deep: 2.3, fall: 0.0070, gravel: 0.15, plants: 0.7, line: (y) => 120 + 3 * Math.sin(y / 70), flow: { base: 1.6, bank: 24, flood: 46 } },
-    step:  { half: 4.5, run: 2.4, deep: 1.25, fall: 0.0045, gravel: 0.20, plants: 1, drop: 1.7, line: (y) => 120 + 15 * sstep(0, 60, y) * Math.sin((y - 10) / 170 * 2 * Math.PI), flow: { base: 1.8, bank: 20, flood: 38 } },
-    bare:  { half: 7, run: 2.5, deep: 0.9, fall: 0.0095, gravel: 0.70, plants: 0, line: (y) => 120 + 5 * Math.sin(y / 45), flow: { base: 2.5, bank: 24, flood: 40 } }
+    bends: { half: 5, run: 2.5, deep: 1.35, fall: 0.0060, gravel: 0.40, plants: 1, line: (y) => 120 + 26 * sstep(0, 60, y) * Math.sin((y - 20) / 150 * 2 * Math.PI), flow: { base: 0.6, bank: 24, flood: 46 } },
+    ditch: { half: 3.5, run: 2.2, deep: 2.3, fall: 0.0070, gravel: 0.15, plants: 0.7, line: (y) => 120 + 3 * Math.sin(y / 70), flow: { base: 0.5, bank: 24, flood: 46 } },
+    step:  { half: 4.5, run: 2.4, deep: 1.25, fall: 0.0045, gravel: 0.20, plants: 1, drop: 1.7, line: (y) => 120 + 15 * sstep(0, 60, y) * Math.sin((y - 10) / 170 * 2 * Math.PI), flow: { base: 0.5, bank: 20, flood: 38 } },
+    bare:  { half: 7, run: 2.5, deep: 0.9, fall: 0.0095, gravel: 0.70, plants: 0, line: (y) => 120 + 5 * Math.sin(y / 45), flow: { base: 1.2, bank: 24, flood: 40 } }
   };
 
   function benchWorld(id, dx) {
@@ -61,7 +61,7 @@
     }
     return {
       nx, ny, dx, T, M, gravel, flow: P.flow,
-      phys: { fac: 12, feed: 1, srcMud: 0.0015, outSlope: P.fall * 0.85 },
+      phys: Object.assign({ fac: 20, soft: 0.08, gravel: 6, bend: 9, bankK: 1.4e-5, feed: 1, feedTo: 20, srcMud: 0.007, outSlope: P.fall * 0.85 }, P.phys),
       meta: {
         mapW: W, mapH: H, streams: [{ id: 'main', name: 'The creek', pts: line, wbed: P.half, run: P.run }], fields: [], farm: null, samples, rects: {},
         sources: { main: { x0: x0 - P.half, x1: x0 + P.half, y0: 0, y1: 5 } }

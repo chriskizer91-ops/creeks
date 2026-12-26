@@ -9,7 +9,7 @@ Creek.CONFIG = {
   // Feature modules to load, in order: each id is a script src/mod-<id>.js (see docs/EXTENSION_API.md).
   // ?mods=a,b in the address replaces this list ("?mods=" means none); ?addmods=c adds to it.
   // settings first (it wraps game.draw and the storm controls), river last (it hides the ranch screen while the valley is open).
-  modules: ['settings', 'save', 'view3d', 'hydro', 'stormgraph', 'life', 'audio', 'coach', 'river'],
+  modules: ['settings', 'save', 'view3d', 'hydro', 'stormgraph', 'life', 'audio', 'coach', 'river', 'bench'],
 
   // The ranch: 1400 m × 1450 m = 2.03 km² ≈ 502 acres. x runs west→east, y runs north→south (downhill).
   mapW: 1400, mapH: 1450,
@@ -72,7 +72,7 @@ Creek.CONFIG = {
     roll: 1.5,              // how readily gravel rolls down a side slope
     armour: 0.12,           // m of gravel that fully shields the soil below
     gravelShare: [0.08, 0.22], // share of clay / loam that is stones: they stay when the soil washes away
-    bankTau: [7.0, 3.5],    // Pa, push a bare clay / loam bank can take
+    bankTau: [12.0, 7.0],    // Pa, push a bare clay / loam bank can take
     bankK: 2.0e-5,          // m/s of bank retreat per unit of excess push
     bankBend: 30.0,         // m, how much harder the current pushes on the outside of a bend (x bend in 1/m)
     outSlope: 0.0045,       // fall of the creek just below the map

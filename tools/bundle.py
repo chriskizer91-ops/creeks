@@ -32,17 +32,17 @@ for mid in mods:
     except IOError:
         sys.stderr.write('warning: module "%s" is listed in config.js but src/mod-%s.js does not exist; skipping it\n' % (mid, mid))
 
-order = ['config', 'core', 'world', 'river-core', 'river-calib', 'sim', 'shade', 'render', 'game', 'ui', 'story']
+order = ['config', 'core', 'world', 'river-core', 'river-calib', 'sim', 'bench-world', 'bench-core', 'bench-view', 'shade', 'render', 'game', 'ui', 'story']
 embed = '--embed' in sys.argv
 assets_js = ''
 if embed:
     pics = {}
-    for folder in ('assets/pictures', 'assets/extras'):
+    for folder in ('assets/pictures', 'assets/extras', 'assets/ground'):
         d = os.path.join(root, folder)
         if os.path.isdir(d):
             for name in sorted(os.listdir(d)):
-                if name.lower().endswith(('.jpg', '.jpeg', '.png')):
-                    mime = 'image/png' if name.lower().endswith('.png') else 'image/jpeg'
+                if name.lower().endswith(('.jpg', '.jpeg', '.png', '.webp')):
+                    mime = {'.png': 'image/png', '.webp': 'image/webp'}.get(os.path.splitext(name)[1].lower(), 'image/jpeg')
                     pics[folder + '/' + name] = 'data:%s;base64,%s' % (mime, base64.b64encode(open(os.path.join(d, name), 'rb').read()).decode('ascii'))
     assets_js = 'Creek.ASSETS = ' + json.dumps(pics) + ';\n'
 parts = [rd('src/%s.js' % n) for n in order]
