@@ -3,7 +3,7 @@
    strings, so the two always look the same and cannot drift apart. Draws only: it reads the land and water textures
    (sim.views()) and never writes them.
 
-   Texture units (the same everywhere):  0 T land · 1 W water · 2 M ground · 3 C record · 4 I start · 5 flow lines · 6 trace · 7 S land when the storm began
+   Texture units (the same everywhere):  0 T land · 1 W water · 2 M ground · 3 C record · 4 I start · 5 flow lines · 6 trace · 7 S land when the storm began · 8 G loose gravel and fresh mud
 
    Creek.GLSL  the shader pieces:  head(defs) · core · shade · weather  (see the bottom of this file for how they fit together)
    Creek.Shade the helpers:        Program · bind(gl, prog, state, views) · season(state) · dispose(gl) */
@@ -21,7 +21,8 @@
   GL.core = `
 uniform sampler2D u_T, u_W, u_M, u_C, u_I, u_flow, u_trace;   // land · water · ground · record · start · flow lines · trace (the last two are 1x1 dummies when unused)
 uniform sampler2D u_S;                             // ground height when the last storm began (R32F)
-uniform vec4 u_er;                                 // how raw the last storm's marks look 1..0, a storm is running 0/1
+uniform sampler2D u_G;                             // loose stuff on top of the soil: gravel (m) | fresh mud (m)
+uniform vec4 u_er;                                 // how raw the last storm's marks look 1..0, a storm is running 0/1, first field number that is a creek or gully, G is there 0/1
 uniform ivec2 u_n; uniform float u_dx, u_time, u_contour, u_hiH;
 uniform vec2 u_mapSize; uniform int u_lens;
 uniform vec4 u_brush;                              // x, y, radius (m), on
@@ -149,6 +150,37 @@ float cracks(vec2 w){                                // dried clay splits into p
   vec2 g = w/0.55, i = floor(g), f = fract(g); float d1 = 9., d2 = 9.;
   for (int y=-1;y<=1;y++) for (int x=-1;x<=1;x++){ vec2 o2 = vec2(x,y); float d = length(f-o2-hash2(i+o2)); if (d < d1){ d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
   return d2-d1;
+}
+// Loose stones, seen from above. The nearest stone on a loose grid s metres wide (turned and warped, so no rows show): x = 0 at its middle,
+// 1 at its edge, y = its own random number, zw = which way its surface faces there.
+vec4 stoneAt(vec2 w, float s){
+  vec2 g = vec2(w.x*0.87 + w.y*0.5, w.y*0.87 - w.x*0.5)/s; g += 0.9*vec2(noise(g*0.31), noise(g*0.31+7.9));
+  vec2 i = floor(g-0.5); vec4 best = vec4(9., 0., 0., 0.);
+  for (int k=0;k<4;k++){
+    vec2 id = i + vec2(k&1, k>>1); float hh = hash(id+2.7), an = hh*41.; vec2 d = g - id - 0.5 - 0.62*(hash2(id)-0.5), ax = vec2(cos(an), sin(an));
+    d = vec2(dot(d, ax)*0.80, dot(d, vec2(-ax.y, ax.x))*(1.05+0.35*fract(hh*7.7)));             // longer than wide, lying any way round
+    float q = length(d)/(0.20 + 0.27*fract(hh*13.3)*fract(hh*13.3) + 0.07); if (q < best.x) best = vec4(q, hh, d.x*ax - d.y*vec2(ax.y, -ax.x));
+  }
+  return best;
+}
+vec3 stoneTint(float id){                            // creek gravel here is mostly tan and cream limestone, with some grey and a little rust-brown chert
+  return id < 0.55 ? vec3(0.77,0.67,0.51) : id < 0.75 ? vec3(0.88,0.83,0.71) : id < 0.93 ? vec3(0.60,0.56,0.49) : vec3(0.58,0.42,0.30);
+}
+vec3 gravelColor(vec2 w, float fp, float thick, float moist){
+  float sw = noise(w*0.35)*0.6 + noise(w*vec2(1.1,0.9)+9.2)*0.4, bar = smoothstep(0.10, 0.50, thick);     // swaths of coarse stones and sandy fines; the top of a bar is dry and pale
+  vec3 c = mix(vec3(0.78,0.67,0.49), vec3(0.71,0.63,0.50), smoothstep(0.35, 0.65, sw))*mix(vec3(0.78,0.80,0.80), vec3(1.10,1.09,1.07), bar);
+  float kA = 1.-smoothstep(0.12, 0.34, fp), kB = 1.-smoothstep(0.03, 0.08, fp);
+  c *= 1. + 0.26*(noise(w*2.6)-0.5)*(1.-smoothstep(0.35, 1.1, fp)) + 0.30*(noise(w*9.)-0.5)*(1.-smoothstep(0.07, 0.2, fp));   // a pebbly grain
+  if (kB > 0.){ vec4 b = stoneAt(w+3.1, 0.21);
+    vec3 st = mix(c, stoneTint(b.y), 0.6)*(1.04-0.55*dot(b.zw, vec2(0.66,0.75)));
+    c = mix(c, mix(c*0.66, st, 1.-smoothstep(0.78, 1.05, b.x)), kB*0.9); }
+  if (kA > 0.){ vec4 a = stoneAt(w, 0.75); float big = step(fract(a.y*5.3), mix(0.30, 0.85, smoothstep(0.4, 0.7, sw))), aw = max(2.*fp, 0.05);    // cobbles lie thicker in the coarse swaths
+    float on = (1.-smoothstep(0.9-aw, 0.9+aw, a.x))*big, sh = (1.-smoothstep(0.8, 1.5, a.x))*smoothstep(-0.05, 0.25, dot(a.zw, vec2(0.66,0.75)))*big;   // each throws a little shadow
+    c = mix(c*(1.-0.45*sh*kA), stoneTint(fract(a.y*3.1))*mix(0.92, 1.06, bar)*(1.0 - 0.9*dot(a.zw, vec2(0.66,0.75)))*(0.90+0.2*noise(w*11.)), on*kA); }
+  return c*(1.-0.42*pow(clamp(moist, 0., 1.), 0.8));
+}
+vec3 mudColor(float soil, float moist){              // fresh mud: smooth and grey-brown, browner where the land is sandy
+  return mix(vec3(0.55,0.48,0.37), vec3(0.66,0.54,0.38), smoothstep(0.2, 0.8, soil))*(1.-0.42*pow(clamp(moist, 0., 1.), 0.8));
 }
 vec3 crownColor(float id){                           // live oak and cedar stay green; post oak, elm and pecan turn gold and rust, then go bare
   vec3 c = id < 0.3 ? vec3(0.20,0.27,0.13) : id < 0.5 ? vec3(0.15,0.22,0.14) : vec3(0.27,0.35,0.15);
@@ -446,6 +478,18 @@ vec3 shadeLand(vec2 w, float fp, vec3 nrm, out float litOut){
   bool farm = u_ex.w > 0.5;
   vec4 bld = farm ? buildingAt(w, fp, zk) : vec4(0.);
   float sl = length(g_grad), h0 = bil(u_I,w).r, dlt = h - h0;
+  // loose stuff (x gravel, y fresh mud, in metres): how much of the spot is stones and how much is mud on top of them. On bare ground it is read
+  // a wobbly step aside, and so is the rock, so a patch has a ragged edge instead of the straight sides of a cell; thin gravel lies in patches.
+  vec2 loose = vec2(0.); float gvC = 0., mdC = 0.;
+  if (ci==0 && thick < 1.5){
+    vec2 wr = w + (vec2(noise(w*0.55+5.1), noise(w*0.55+21.7))*0.65 + vec2(noise(w*1.9+3.3), noise(w*1.9+14.9))*0.35 - 0.5)*0.95*u_dx;
+    vec4 tr = bil(u_T, wr); thick = max(tr.r-tr.g, 0.); if (u_er.w > 0.5) loose = bil(u_G, wr).rg;
+  } else if (u_er.w > 0.5) loose = bil(u_G, w).rg;
+  if (loose.x + loose.y > 1e-3){
+    float rag = noise(w*1.7)*0.6 + noise(w*4.9+2.)*0.4;
+    gvC = smoothstep(0.0, 0.05, loose.x - 0.09*rag*(1.-smoothstep(0.08, 0.22, loose.x)));
+    mdC = smoothstep(0.004, 0.035, loose.y - (ci==0 ? 0.022*rag : 0.02*noise(w*0.45)));
+  }
   float fr = u_er.x, dS = 0., fl = 0.;                              // what the last storm did: the ground it cut (dS < 0) or dropped (dS > 0), and its deepest water
   if (fr > 0.01 || u_lens==4){ dS = h - bil(u_S,w).r; if (u_er.y < 0.5 || u_lens==4) fl = bil(u_C,w).b; }   // (the flood's marks show once it has gone)
 
@@ -536,13 +580,22 @@ vec3 shadeLand(vec2 w, float fp, vec3 nrm, out float litOut){
       if (dS < -0.04) prof *= mix(vec3(1.), vec3(1.07,0.92,0.78), fr*smoothstep(0.04, 0.3, -dS));     // fell in this storm: crisp, damp, not yet weathered
       col = mix(col, prof, face*0.75);
     }
-    float rock = 1.-smoothstep(0.015, 0.08, thick);                  // bare limestone, with ledges that follow the height and cracks between blocks
-    if (rock > 0.){
+    float rock = 1.-smoothstep(0.015, 0.08, thick);
+    if (ci==0) rock *= 1.-0.9*smoothstep(0.08, 0.22, sl)*smoothstep(0.005, 0.05, L.h-L.bed);     // (not along the foot of a bank, where stones and soil just meet)
+    if (rock > 0.){                                                  // bare limestone, with ledges that follow the height and cracks between blocks
       vec3 lm = lime;
       if (zk > 0.1){ float led = 0.5+0.5*sin(h*9.+5.*noise(w*0.25)); lm *= 0.93+0.09*led; lm *= 1.-0.12*step(0.9, noise(w*vec2(0.8,2.4)))*zk; lm *= 1.+0.06*(noise(w*2.3)-0.5)*zk; lm = mix(lm, vec3(0.64,0.63,0.58), 0.35*smoothstep(0.55,0.8,noise(w*0.6))); }
       col = mix(col, lm*(1.-0.25*moist), rock);
     }
-    float dep = smoothstep(0.015, 0.25, dlt)*(1.-0.75*treeK);        // mud and sand the water left behind (since day one; older layers grass over)
+    float hold = (1.-0.8*treeK)*(1.-0.65*smoothstep(0.25, 0.75, gr)*float(ci!=0));   // plants stand up through what the water left
+    if (gvC > 0.) col = mix(col, gravelColor(w, fp, loose.x, moist), gvC*hold);
+    if (mdC > 0.){
+      vec3 md = mudColor(L.soil, moist)*(0.95+0.08*nm)*(1.+0.05*(noise(w*2.1)-0.5)*zk);
+      if (moist < 0.35 && fp < 0.12 && ci==0) md *= 1.-0.42*(1.-smoothstep(0.015, 0.05+0.5*fp, cracks(w*0.8)))*(1.-smoothstep(0.05, 0.12, fp))*smoothstep(0.35, 0.2, moist);   // it cracks into plates as it dries
+      col = mix(col, md, mdC*0.92*hold);
+    }
+    float bareK = 1.-max(gvC, mdC*float(ci==0));                     // where stones or mud lie, the marks of cutting and dropping below do not show
+    float dep = smoothstep(0.015, 0.25, dlt)*(1.-0.75*treeK)*bareK;        // mud and sand the water left behind (since day one; older layers grass over)
     if (dep > 0.){
       vec3 silt = mix(vec3(0.63,0.59,0.50), vec3(0.78,0.69,0.54), L.soil)*(0.93+0.1*nm)*(1.+0.08*(noise(w*3.7)-0.5)*zk)*(1.-0.35*moist);
       col = mix(col, silt, dep*0.85*(1.-0.4*smoothstep(0.3, 0.8, gr)));
@@ -551,7 +604,7 @@ vec3 shadeLand(vec2 w, float fp, vec3 nrm, out float litOut){
     if (scour > 0.) col = mix(col, subsoilColor(L.soil)*(1.-0.3*moist), scour*0.6);
     if (fr > 0.01){                                                  // this storm's work, raw at first, weathering over about a year (u_er.x)
       float wet = clamp(moist*1.1 + 0.35*u_er.y, 0., 1.);
-      float cut = smoothstep(0.012, 0.10, -dS)*fr*(1.-0.85*treeK)*(1.-rock);
+      float cut = smoothstep(0.012, 0.10, -dS)*fr*(1.-0.85*treeK)*(1.-rock)*bareK;
       if (cut > 0.){                                                 // cut away: raw subsoil, rusty in the loam and olive-brown in the clay, pale and limy where it is deep
         vec3 raw = mix(mix(vec3(0.55,0.37,0.24), vec3(0.68,0.39,0.22), smoothstep(0.2, 0.8, L.soil)), vec3(0.74,0.64,0.49), smoothstep(0.4, 1.4, -dS))*(0.9+0.14*nm)*(1.-0.25*wet);
         if (fp < 0.3) raw *= 1.-0.3*step(0.8, hash(floor(w*4.)))*smoothstep(0.25, 0.6, sl)*(1.-smoothstep(0.12, 0.3, fp));   // crumbs along a bank edge
@@ -559,7 +612,7 @@ vec3 shadeLand(vec2 w, float fp, vec3 nrm, out float litOut){
       }
       float rk = smoothstep(0.004, 0.015, -dS)*fr*(1.-treeK)*(1.-rock)*(1.-smoothstep(0.25, 0.7, fp))*smoothstep(0.015, 0.05, sl)*(1.-smoothstep(0.5, 0.9, sl));
       if (rk > 0.) col *= 1.-0.32*rk*dashes(w, g_grad/max(sl, 1e-4), 1.0, 0., 0., 1., 4.);   // rills: even a thin sheet of wash scores grooves straight down the slope
-      float fan = smoothstep(0.008, 0.08, dS)*fr*(1.-0.6*treeK);
+      float fan = smoothstep(0.008, 0.08, dS)*fr*(1.-0.6*treeK)*(1.-0.95*gvC)*(1.-0.75*mdC*float(ci==0));
       if (fan > 0.){                                                 // dropped: pale sand and silt, rippled by the current, a darker drape of silt in the hollows
         vec3 sand = mix(vec3(0.73,0.66,0.53), vec3(0.85,0.75,0.57), smoothstep(0.2, 0.8, L.soil))*(0.94+0.08*nm);
         sand = mix(sand, sand*vec3(0.80,0.78,0.75), smoothstep(0.01, 0.08, g_curv)*0.6);
@@ -570,6 +623,12 @@ vec3 shadeLand(vec2 w, float fp, vec3 nrm, out float litOut){
       }
     }
   }
+#if WATER || EXTR
+  if (ci==0 && fp < 1.2){                                            // a dark damp rim on bare ground where water laps it: look a step downhill, and see how far this spot stands over that water
+    vec2 dn = w - g_grad/max(sl, 1e-4)*2.2; float dd = bil(u_W,dn).r;
+    if (dd > 0.02) col *= 1.-0.34*smoothstep(0.02, 0.08, dd)*(1.-smoothstep(0.04, 0.26, h - hAt(dn) - dd + 0.10*(noise(w*1.3)-0.5)));
+  }
+#endif
   col *= 1.-0.13*u_er.y*smoothstep(0.55, 0.95, moist)*(1.-treeK);   // in a storm soaked ground and grass look dark and wet (the edge of the water too, in 3D)
   if (fl > 0.15){                                                    // where a real flood (a foot or more) stood, once it drains: grass laid flat under a grey
     float after = fr*(1.-u_er.y)*(1.-0.7*treeK);                     // film of silt, still damp, and a line of drift (sticks, straw, foam scum) along its highest edge
@@ -667,6 +726,15 @@ vec3 shadeLand(vec2 w, float fp, vec3 nrm, out float litOut){
     float dd = bil(u_C,w).b;
     vec3 base = mix(vec3(0.88,0.86,0.80)*lit, col, 0.35);
     col = dd>0.04 ? mix(base, mix(vec3(0.62,0.82,0.92), vec3(0.06,0.18,0.45), smoothstep(0.1,3.,dd))*mix(1., lit, 0.4), 0.9) : base;
+  } else if (u_lens==5){                                             // the creek bed: stones by thickness, fresh mud, and where the bed is stripped to soil or rock
+    vec3 base = mix(vec3(0.88,0.86,0.80)*lit, col, 0.22);
+    float inCreek = float(fid >= int(u_er.z+.5)), gv = loose.x, md = loose.y;
+    float bare = float(ci==0)*inCreek*(1.-smoothstep(0.02, 0.05, gv+md));                // no stones and no mud: bare soil or bare rock (paler on the banks, so the bed stands out)
+    col = mix(base, vec3(0.73,0.30,0.20)*mix(1., lit, 0.5), bare*(0.85-0.50*smoothstep(0.22, 0.5, sl)));
+    col = mix(col, vec3(0.66,0.84,0.90)*mix(1., lit, 0.5), bare*(1.-smoothstep(0.03, 0.10, thick)));
+    vec3 stone = mix(mix(vec3(0.98,0.90,0.62), vec3(0.93,0.68,0.24), smoothstep(0.05, 0.35, gv)), vec3(0.62,0.36,0.07), smoothstep(0.35, 0.9, gv));
+    col = mix(col, stone*mix(1., lit, 0.5), smoothstep(0.015, 0.05, gv));
+    col = mix(col, mix(vec3(0.52,0.45,0.47), vec3(0.27,0.22,0.27), smoothstep(0.02, 0.3, md))*mix(1., lit, 0.5), smoothstep(0.012, 0.04, md)*(ci==0 ? 0.9 : 0.55));
   }
 
 #if WATER
@@ -743,7 +811,7 @@ vec3 shadeLand(vec2 w, float fp, vec3 nrm, out float litOut){
 
   // ------------------------------------------------------------------------------------------------ JS helpers
   const S = Creek.Shade = {};
-  const UNITS = [['u_T', 'T'], ['u_W', 'W'], ['u_M', 'M'], ['u_C', 'C'], ['u_I', 'I'], ['u_S', 'S']];
+  const UNITS = [['u_T', 'T', 0], ['u_W', 'W', 1], ['u_M', 'M', 2], ['u_C', 'C', 3], ['u_I', 'I', 4], ['u_S', 'S', 7], ['u_G', 'G', 8]];
 
   /** A compiled, linked shader program with cached uniform locations. Throws (with the compiler's message) when it will not build. */
   function Program(gl, vs, fs, name) {
@@ -806,11 +874,19 @@ vec3 shadeLand(vec2 w, float fp, vec3 nrm, out float litOut){
     return rectBuf[2] > 0;
   }
 
-  /** Just the land: bind the land textures (units 0..4, and S on unit 7) and the grid size. For passes that only read heights (the 3D picking pass).
+  let corrFields = null, corrId = 99;
+  /** The first field number that stands for a creek or gully instead of a field (they come after the fields). 99 = not known. */
+  function firstCorridor() {
+    const g = Creek.game, f = g && g.fields;
+    if (f && f !== corrFields) { corrFields = f; const c = f.find((x) => x.kind === 'corridor'); corrId = c ? c.id : 99; }
+    return corrId;
+  }
+
+  /** Just the land: bind the land textures (units 0..4, S on unit 7, G on unit 8) and the grid size. For passes that only read heights (the 3D picking pass).
       Views without S (older code) get the land itself there, so nothing looks freshly cut. */
   S.bindLand = function (gl, P, v) {
     P.use();
-    for (let i = 0; i < UNITS.length; i++) { const u = i < 5 ? i : 7; gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, v[UNITS[i][1]] || v.T); gl.uniform1i(P.u(UNITS[i][0]), u); }
+    for (let i = 0; i < UNITS.length; i++) { const u = UNITS[i][2]; gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, v[UNITS[i][1]] || v.T); gl.uniform1i(P.u(UNITS[i][0]), u); }
     gl.uniform2i(P.u('u_n'), v.nx, v.ny); gl.uniform1f(P.u('u_dx'), v.dx);
     gl.uniform2f(P.u('u_mapSize'), Creek.CONFIG.mapW, Creek.CONFIG.mapH);
     farmstead(); gl.uniform4fv(P.u('u_rect'), rectBuf); gl.uniform4fv(P.u('u_farm'), farmBuf);      // the buildings stand up in 3D picking too
@@ -842,7 +918,7 @@ vec3 shadeLand(vec2 w, float fp, vec3 nrm, out float litOut){
     gl.uniform4fv(P.u('u_rect'), rectBuf); gl.uniform4fv(P.u('u_farm'), farmBuf);
     gl.uniform4f(P.u('u_ext'), s.crown == null ? 1 : s.crown, 0, 0, 0);
     gl.uniform1i(P.u('u_hiField'), s.hiField | 0);
-    gl.uniform4f(P.u('u_er'), s.fresh || 0, s.storming ? 1 : 0, 0, 0);
+    gl.uniform4f(P.u('u_er'), s.fresh || 0, s.storming ? 1 : 0, firstCorridor(), v.G ? 1 : 0);
   };
   S.dispose = function (gl) { if (gl.__creekDummy) { gl.deleteTexture(gl.__creekDummy); gl.__creekDummy = null; } };
 })();

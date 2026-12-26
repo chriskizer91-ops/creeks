@@ -294,16 +294,27 @@
     });
   };
 
+  /** What the Look read-out says about a spot (info = sim.probe), one line per entry; the first is the headline. What lies loose on
+      the creek bed comes first, because that is what you see. */
+  ui.groundLines = function (i) {
+    const g = ui.game, covers = ['Bare soil', 'Pasture', 'Native prairie', 'Trees', 'Roof', 'Road', 'Willows', 'Cover crop', 'Check dam', 'Crop', 'Pond'];
+    const deep = (m) => { const q = m * 39.37; return q < 1.5 ? '1 inch' : q < 18 ? Math.round(q) + ' inches' : (q / 12).toFixed(1) + ' ft'; };
+    const gravel = i.gravel || 0, mud = i.freshMud || 0, soil = i.h - i.bed - gravel - mud, f = i.field && g.fields[i.field - 1], u = f && C.uses[f.use], out = [];
+    const under = soil < 0.03 ? 'limestone' : (i.soil ? 'sandy loam' : 'black clay') + ', ' + deep(soil) + ' over rock';
+    const stones = gravel >= 0.15 ? 'gravel bar, ' + deep(gravel) + ' deep' : gravel >= 0.02 ? 'thin gravel, ' + deep(gravel) + ' deep' : '', cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    if (mud >= 0.01) { out.push('Fresh mud, ' + deep(mud) + ' deep'); out.push('on ' + (stones ? 'gravel, ' + deep(gravel) + ' deep' : under)); }
+    else if (stones) { out.push(cap(stones)); out.push('on ' + under); }
+    else out.push(soil < 0.03 ? 'Bare limestone' : cap(under));
+    if (f) out.push(f.name + (f.kind === 'field' && u ? ' · ' + u.icon + ' ' + u.short : ''));
+    const grown = i.growth > 0 && [1, 2, 3, 6, 7, 9].indexOf(i.cover) >= 0 ? ', ' + Math.round(i.growth * 100) + '% grown' : '';
+    if (i.cover !== 0 || out[0] === cap(under)) out.push(covers[i.cover] + grown + (soil < 0.03 ? '' : ' · organic matter ' + Creek.somText(i.som)));
+    out.push('Ground ' + Math.round(i.h * 3.281) + ' ft high');
+    if (i.depth > 0.004) out.push('💧 Water ' + deep(i.depth) + ' deep, moving ' + (i.speed * 3.281).toFixed(1) + ' ft a second');
+    return out;
+  };
   ui.probe = function (d) {
     const el = $('probe'); if (!d) { el.classList.add('hidden'); return; }
-    const g = ui.game, i = d.info, covers = ['Bare soil', 'Pasture', 'Native prairie', 'Trees', 'Roof', 'Road', 'Willows', 'Cover crop', 'Check dam', 'Crop', 'Pond'];
-    const rock = i.h - i.bed < 0.03, f = i.field && g.fields[i.field - 1], u = f && C.uses[f.use];
-    const grown = i.growth > 0 && [1, 2, 3, 6, 7, 9].indexOf(i.cover) >= 0 ? ', ' + Math.round(i.growth * 100) + '% grown' : '';
-    let html = '<b>' + (rock ? 'Bare limestone' : (i.soil ? 'Sandy loam' : 'Black clay') + ', ' + Math.round((i.h - i.bed) * 100) + ' cm over rock') + '</b>' +
-      (f ? '<br>' + esc(f.name) + (f.kind === 'field' && u ? ' · ' + u.icon + ' ' + esc(u.short) : '') : '') +
-      '<br>' + covers[i.cover] + grown + (rock ? '' : ' · organic matter ' + Creek.somText(i.som)) +
-      '<br>Ground ' + i.h.toFixed(2) + ' m high (' + Math.round(i.h * 3.281) + ' ft)';
-    if (i.depth > 0.004) html += '<br>💧 Water ' + (i.depth >= 1 ? i.depth.toFixed(1) + ' m' : Math.round(i.depth * 100) + ' cm') + ' deep, moving ' + i.speed.toFixed(1) + ' m/s';
+    const html = ui.groundLines(d.info).map((t, k) => (k ? '<br>' + esc(t) : '<b>' + esc(t) + '</b>')).join('');
     el.innerHTML = html; el.classList.remove('hidden');
     const r = $('app').getBoundingClientRect(), w = el.offsetWidth || 230, h = el.offsetHeight || 100;
     let x = d.x + 18, y = d.y - h - 14;                         // above and to the right of the finger, flipped to stay on screen
@@ -390,11 +401,21 @@
       '<div class="rbar" title="Green: soaked into the soil. Blue: ran off."><i style="width:' + (soak * 100).toFixed(1) + '%;background:var(--moss)"></i><i style="flex:1;background:var(--water)"></i></div>' +
       row('Peak flow leaving', Math.round(r.peakOut).toLocaleString() + ' m³/s') +
       row('Soil washed off', Math.round(r.soilLost * 1.3).toLocaleString() + ' tons') +
-      row('Land flooded', acres(r.floodHa).toFixed(0) + ' acres') +
+      row('Land flooded', acres(r.floodHa).toFixed(0) + ' acres') + ui.creekRows(r.creek) +
       '<button class="go more">Ranch books</button>';
     el.classList.remove('hidden');
     el.querySelector('.x').onclick = () => el.classList.add('hidden');
     el.querySelector('.more').onclick = () => ui.books();
+  };
+
+  /** What a storm did to the creek bed, for the storm report: what the water dropped there, and how much bank it ate. Sizes people can picture. */
+  ui.creekRows = function (c) {
+    if (!c) return '';
+    const load = (m3) => { const n = m3 / 7.6; return n < 1 ? 'hardly any' : n < 1.5 ? '1 truckload' : (n >= 100 ? Math.round(n / 10) * 10 : Math.round(n)).toLocaleString() + ' truckloads'; };       // a dump truck carries about 10 cubic yards (7.6 m3)
+    const row = (k, v, t) => '<div class="rrow" title="' + t + '"><span>' + k + '</span><b>' + v + '</b></div>', sq = c.bankLost * 10.764;
+    return row('Gravel dropped', load(c.gravelDropped), 'Gravel the water left on the beds of Plum Creek and the gullies. A truckload is 10 cubic yards.') +
+      row('Mud dropped', load(c.mudDropped), 'Fresh mud the water left in Plum Creek and the gullies. A truckload is 10 cubic yards.') +
+      row('Bank washed away', sq < 100 ? 'hardly any' : sq > 21780 ? (sq / 43560).toFixed(1) + ' acres' : (Math.round(sq / 100) * 100).toLocaleString() + ' sq ft', 'Bank ground along the creek and the gullies that was cut down by a foot or more.');
   };
 
   ui.books = async function () {

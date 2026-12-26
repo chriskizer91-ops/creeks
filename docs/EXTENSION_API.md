@@ -158,6 +158,8 @@ follows (free play after a level change; after a graphics loss, a reset and then
   soakShare (0..1), floodHa, fields[{id, lostPerHa, infilMm, floodHa}], an (bank analysis: {main, gullies, bankMean, gullyMean}), somMean,
   groundwater` and **`series = {t, rain, Qin, Qout, mudQ}`**: five arrays of equal length, **at most 400 points** (thinned evenly, first and last point
   kept). `t[0]` is 0; times rise; units as in the sample. `mudQ` is an addition to the planned four arrays.
+  Also `creek` (or `null`): `{gravelDropped, gravelTaken, mudDropped (m3), bankLost, mainBankLost (m2)}`, what the storm did on the beds and banks of the
+  creek and the gullies.
 - **`strokeStart` / `strokeEnd`**: `tool` is the tool id (`"dig"`, `"plant"`, a custom id...); `opt` is the chosen option id for tools with a menu
   (`"grass"`, `"tree"`, `"notill"`...) or `null`. `path` is an array of `{x, y}` in **metres**, one point about every 2 m of distance, **at most
   400** (when it would pass 400 every other point is dropped and the spacing doubles). The first point is where the stroke started and the last is
@@ -287,15 +289,16 @@ Built-in tool kinds (for reference): `look`, `paint` (drag), `stamp` (tap), `cus
 The view button opens a menu of `game.lenses` (each with its `desc`); the V key cycles through them.
 
 ```js
-game.lenses            // [{id, label, toast, desc, legend, lens, activate, deactivate}] built-ins first: "map", "soil", "moved", "flood", "storm"
+game.lenses            // [{id, label, toast, desc, legend, lens, activate, deactivate}] built-ins first: "map", "soil", "moved", "flood", "storm", "bed"
 game.addLens({ id, label, toast, desc, legend, activate(game), deactivate(game) })   // appends; returns the lens (an existing id is refused with a warning)
 game.setLens(idOrIndex)   // returns false if unknown; emits "lens"(id)
 game.nextLens()
 game.lensIdx, game.lensId // current lens position and id;  game.lens = the number the map renderer gets
 ```
 
-- The built-in lenses keep the renderer indexes `game.lens = 0..4` (map, soil health, soil moved since day one, flood depth, and "storm": what the last
-  storm cut away and dropped, measured against the land when it began, which changes while a storm runs). **Module lenses keep `game.lens` at
+- The built-in lenses keep the renderer indexes `game.lens = 0..5` (map, soil health, soil moved since day one, flood depth, "storm": what the last
+  storm cut away and dropped, measured against the land when it began, which changes while a storm runs, and "bed": gravel, fresh mud and bare
+  ground on the creek bed). **Module lenses keep `game.lens` at
   0** and do their work through `game.extras` (for example the hydro lens sets `game.extras.flow`).
 - Order of events when the view changes: the old lens's `deactivate(game)`, the new `game.lens`, the new lens's `activate(game)`, then the `"lens"` event
   (the button label and highlight update from it, and the lens's `toast` is shown).
@@ -388,7 +391,7 @@ The flat map's own camera (`game.cam`) keeps working underneath; `game.fitCamera
 
 On `game.sim` (the engine; read its data, never write to textures directly):
 
-- **`sim.restore(T, M)`**: upload `Float32Array`s of length `nx*ny*4` into the current terrain and ground textures (`null` leaves one alone), then refresh the
+- **`sim.restore(T, M, L)`**: upload `Float32Array`s of length `nx*ny*4` into the current terrain and ground textures (`null` leaves one alone), then refresh the
   bank map. Layout is the same as `sim.readTerrain()` (height, limestone height, cover, growth) and `sim.readMoisture()` (moisture, soil, organic matter, field).
   It clears the undo snapshot and, in the game, emits `"terrain"` and bumps `terrainVersion`. Water on the ground is left as it is; call `sim.dryOut(base, keep)` if
   you want it drained. Throws if a length is wrong.
@@ -400,6 +403,11 @@ On `game.sim` (the engine; read its data, never write to textures directly):
 - **`sim.markStorm()`**: copies the ground heights into texture `S` (`sim.tex.S`, R32F): "the land when this storm began". `game.startStorm` calls it (after the
   ground is dried out and the record cleared); a new `Sim`, `sim.reset()` and `sim.restore(T, …)` call it too. Tools (`sim.applyTool`) and `sim.undo()` move
   `S` by the same height change as the land, so the difference `T - S` is only what the water did.
+- **The loose layer** (docs/CREEK_BED.md): gravel and fresh mud lying on the soil, in metres, **already counted in the ground height**. `sim.readLoose()` gives
+  `[gravel, freshMud, 0, 0]` per cell; `sim.restore(T, M, L)` puts it back (leave `L` out and the gravel that still fits is kept); `sim.probe()` has `gravel` and
+  `freshMud`; `sim.sampleLine()` has `gravel`, `mud` and `speed`; `world.gravel` is what the ranch starts with (one number per cell);
+  `sim.layGravel(x, y, r, amount)` spreads some. `sim.readCurrent()` gives the smoothed current: `[vx, vy, how sharply it bends (1/m), depth]`.
+  `Creek.ui.groundLines(sim.probe(x, y))` turns a spot into the words the Look tool shows.
 - Existing: `sim.probe(x, y)`, `sim.readTerrain()`, `sim.readWater()`, `sim.readMoisture()`, `sim.readRecord()`, `sim.flowAcross(...)`, `sim.views()`, `sim.nx`, `sim.ny`, `sim.dx`.
   Read-back calls (`read*`, `probe`, `sampleLine`) stall the GPU: use them on events, not for whole grids every frame.
 

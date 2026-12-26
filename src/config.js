@@ -53,7 +53,8 @@ Creek.CONFIG = {
     Kc: 0.0035,             // sediment carrying strength
     morph: 2.5,             // the storm is a short burst of a long real one, so land changes are speeded up
     Ks: 0.45,               // pick-up rate (1/s)
-    Kd: 1.2,                // drop-off rate (1/s)
+    Kd: 1.2,                // drop-off rate (1/s), at most
+    fall: 0.03,             // m/s, how fast the mud and fine sand sink. In deep water they take longer to reach the bed, so they travel further
     slumpRate: 0.15,        // how fast over-steep banks fall (1/s)
     bankEvery: 16,          // refresh bank-height map every N steps
     bankRadius: 12.0,       // m — how far to look for the creek bed below a bank

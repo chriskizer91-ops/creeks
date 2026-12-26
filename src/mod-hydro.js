@@ -33,7 +33,7 @@
   const pc = (f) => { const p = f * 100; return p < 1 ? 'less than 1%' : p < 10 ? nf(p, 1) + '%' : nf(Math.round(p)) + '%'; };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const esc = (t) => (ui && ui.esc ? ui.esc(t) : String(t));
-  const riverOpen = () => !!(Creek.river && Creek.river.isOpen && Creek.river.isOpen());     // the valley view (module "river") covers the map
+  const riverOpen = () => !!((Creek.river && Creek.river.isOpen && Creek.river.isOpen()) || (Creek.bench && Creek.bench.isOpen && Creek.bench.isOpen()));     // the valley view or the stream table covers the map
 
   // ================================================================================================
   //  The model: coarse ground, filled, with downhill links and flow accumulation
@@ -386,6 +386,7 @@
       '<span class="hy-short">Banks: <b>' + mft(best.left) + '</b> left, <b>' + mft(best.right) + '</b> right. ' + short + '</span></div>';
   }
 
+  const some = (a, least) => !!a && a.some((v) => v >= least);          // is there any of it along the line?
   /** Write html into el only when it changed. True if it did (then the panel may have changed size). */
   const put = (el, html) => { if (el._html === html) return false; el._html = html; el.innerHTML = html; return true; };
   function renderSection() {
@@ -396,7 +397,8 @@
       '<span class="hy-chip" title="the steepest bit of the line">\u26F0 <b>' + nf(s.steep * 100, s.steep * 100 < 10 ? 1 : 0) + '%</b> steep (' + nf(s.deg, s.deg < 10 ? 1 : 0) + '\u00B0)</span>');
     grew = put(secEls.creek, creekText()) || grew;
     const seen = {}; for (let i = 0; i < sec.n; i++) seen[sec.prof.cover[i]] = 1;
-    grew = put(secEls.legend, Object.keys(seen).map(Number).sort((a, b) => a - b).map((k) => '<span class="hy-sw" style="background:' + COVER_COLORS[k] + '"></span>' + COVER_NAMES[k]).join(' ')) || grew;
+    grew = put(secEls.legend, Object.keys(seen).map(Number).sort((a, b) => a - b).map((k) => '<span class="hy-sw" style="background:' + COVER_COLORS[k] + '"></span>' + COVER_NAMES[k]).join(' ') +
+      (some(sec.prof.gravel, 0.02) ? ' <span class="hy-sw" style="background:#dcbf87"></span>Gravel' : '') + (some(sec.prof.mud, 0.01) ? ' <span class="hy-sw" style="background:#5b4a45"></span>Fresh mud' : '')) || grew;
     secEls.ve.querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.v === sec.ve));
     if (sec.hover < 0 || sec.hover >= sec.n || !sec.pointing) restRead(); else readAt(sec.hover);     // (this redraws the chart)
     // the chart follows the water every few hundred ms in a storm: measure the screen again only when the words around it changed
@@ -457,6 +459,28 @@
       ctx.fillStyle = 'rgba(50,32,18,' + clamp(P.som[i] * 1.3, 0, 0.85).toFixed(2) + ')';
       ctx.beginPath(); ctx.moveTo(xOf(i), yOf(P.h[i])); ctx.lineTo(xOf(i + 1), yOf(P.h[i + 1])); ctx.lineTo(xOf(i + 1), yOf(P.h[i + 1] - t)); ctx.lineTo(xOf(i), yOf(P.h[i] - t)); ctx.closePath(); ctx.fill();
     }
+    // loose stones lying on the soil or the rock, and fresh mud on top of them (a thin layer still shows as a line of its own colour)
+    const layer = (hi, lo, thick, colour, least) => {
+      let from = -1;
+      for (let i = 0; i <= n; i++) {
+        const on = i < n && thick(i) > 0.015; if (on && from < 0) from = i;
+        if (on || from < 0) continue;
+        const a = Math.max(0, from - 1), b = Math.min(n - 1, i); ctx.beginPath(); ctx.moveTo(xOf(a), yOf(hi(a)));
+        for (let q = a; q <= b; q++) ctx.lineTo(xOf(q), yOf(hi(q)));
+        for (let q = b; q >= a; q--) ctx.lineTo(xOf(q), Math.max(yOf(lo(q)), yOf(hi(q)) + (thick(q) > 0.015 ? least : 0)));
+        ctx.closePath(); ctx.fillStyle = colour; ctx.fill(); from = -1;
+      }
+    };
+    const G = P.gravel, Mu = P.mud;
+    if (G && Mu) {
+      layer((i) => P.h[i] - Mu[i], (i) => P.h[i] - Mu[i] - G[i], (i) => G[i], '#dcbf87', 3);
+      ctx.fillStyle = '#8c7350';                                                 // a few stones, always the same ones, so the layer reads as gravel
+      for (let xp = x0 + 2; xp < x1; xp += 4) {
+        const i = clamp(Math.round((xp - x0) / (x1 - x0) * (n - 1)), 0, n - 1), top = yOf(P.h[i] - Mu[i]), px = yOf(P.h[i] - Mu[i] - G[i]) - top; if (px < 4) continue;
+        for (let q = 0; q * 5 < px - 3; q++) ctx.fillRect(xp + (q * 7 + i * 3) % 3, top + 2 + q * 5 + (i * 5 + q) % 2, 1.8, 1.4);
+      }
+      layer((i) => P.h[i], (i) => P.h[i] - Mu[i], (i) => Mu[i], '#5b4a45', 2.5);
+    }
     // limestone line
     ctx.strokeStyle = '#8f8672'; ctx.lineWidth = 1.5; ctx.beginPath();
     for (let i = 0; i < n; i++) { const x = xOf(i), y = yOf(P.bed[i]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
@@ -514,10 +538,11 @@
   function readAt(i) {
     const P = sec.prof; if (!P || i < 0 || i >= sec.n) return;
     sec.hover = i;
-    const soil = Math.max(0, P.h[i] - P.bed[i]), cv = P.cover[i], d = P.dist[i];
-    const wet = P.depth[i] > 0.01 ? ' · water <b>' + nf(P.depth[i] * 100) + ' cm</b> deep' : '';
-    const what = soil < 0.03 && cv === 0 ? '' : COVER_NAMES[cv] + (P.growth[i] > 0 && [1, 2, 3, 6, 7, 9].indexOf(cv) >= 0 ? ' (' + Math.round(P.growth[i] * 100) + '% grown)' : '') + ' · ';   // "bare soil" on no soil reads oddly
-    secEls.read.innerHTML = '<b>' + mft(d) + '</b> along · ground <b>' + mft(P.h[i], 1) + '</b> high<br>' + what + (soil < 0.03 ? 'bare limestone' : 'soil <b>' + cmin(soil) + '</b> deep') + wet;
+    const stones = P.gravel ? P.gravel[i] : 0, mud = P.mud ? P.mud[i] : 0, soil = Math.max(0, P.h[i] - P.bed[i] - stones - mud), cv = P.cover[i], d = P.dist[i];
+    const wet = P.depth[i] > 0.01 ? ' · water <b>' + cmin(P.depth[i]) + '</b> deep' + (P.speed && P.speed[i] > 0.05 ? ', ' + nf(P.speed[i] * FT, 1) + ' ft a second' : '') : '';
+    const loose = (mud >= 0.01 ? 'fresh mud <b>' + cmin(mud) + '</b> · ' : '') + (stones >= 0.02 ? 'gravel <b>' + cmin(stones) + '</b> · ' : '');
+    const what = (soil < 0.03 || loose) && cv === 0 ? '' : COVER_NAMES[cv] + (P.growth[i] > 0 && [1, 2, 3, 6, 7, 9].indexOf(cv) >= 0 ? ' (' + Math.round(P.growth[i] * 100) + '% grown)' : '') + ' · ';   // "bare soil" on no soil reads oddly
+    secEls.read.innerHTML = '<b>' + mft(d) + '</b> along · ground <b>' + mft(P.h[i], 1) + '</b> high<br>' + what + loose + (soil < 0.03 ? (loose ? 'on limestone' : 'bare limestone') : 'soil <b>' + cmin(soil) + '</b> deep') + wet;
     // tell the map drawing code where the dot goes
     const L = sec.line, t = sec.n > 1 ? i / (sec.n - 1) : 0;
     if (game.extras.section) game.extras.section.marker = { x: L.x0 + (L.x1 - L.x0) * t, y: L.y0 + (L.y1 - L.y0) * t };
@@ -632,7 +657,7 @@
   ].join('');
 
   const TRACE_HOW = '<div class="hy-how"><b>How to read this:</b> <span class="hy-long">The shaded land is a <i>catchment</i>: all the ground whose rain runs to your spot. Its edge is a ridge, where rain on the other side goes somewhere else. The bright line is where the water goes next.</span><span class="hy-short">Shaded land = a <i>catchment</i>, the ground whose rain runs here. Its edge is a ridge. The bright line is the water\u2019s path.</span></div>';
-  const SECTION_HOW = '<b>How to read this:</b> <span class="hy-long">The left side is where your line starts (A). Brown is soil, grey is limestone rock, green lines are roots and blue is water. Slide over the picture to read any spot.</span><span class="hy-short">Left is the start (A). Brown = soil, grey = rock, green = roots, blue = water. Slide to read a spot.</span>';
+  const SECTION_HOW = '<b>How to read this:</b> <span class="hy-long">The left side is where your line starts (A). Brown is soil, pale tan with specks is gravel, grey is limestone rock, green lines are roots and blue is water. Slide over the picture to read any spot.</span><span class="hy-short">Left is the start (A). Brown = soil, tan = gravel, grey = rock, green = roots, blue = water. Slide to read a spot.</span>';
 
   function addFold(panel, onChange) {
     const head = panel.el.querySelector('.phead'), x = head.querySelector('.px'), b = document.createElement('button');

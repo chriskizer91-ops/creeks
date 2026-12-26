@@ -63,7 +63,7 @@ function audit(scope) {
   }
   // buttons whose middle is under something else
   for (const el of root.querySelectorAll('button, input, select, .chip, [role=button]')) {
-    const v = seen(el); if (!v) continue;
+    const v = seen(el); if (!v || v.R - v.L < 8) continue;              // (a sliver of a chip at the end of a sideways-scrolling row is not a button anyone can tap yet)
     if (getComputedStyle(el).pointerEvents === 'none') continue;
     const x = (Math.max(v.L, 0) + Math.min(v.R, W)) / 2, y = (Math.max(v.T, 0) + Math.min(v.B, H)) / 2;
     if (x < 0 || y < 0 || x > W || y > H) continue;
@@ -76,6 +76,7 @@ function audit(scope) {
 }
 
 const pageAudit = (t) => t.eval(() => {
+  if (Creek.ui.hintClear) { Creek.ui.hintClear(); Creek.ui.hintClear(); }      // the tips card and its chip step aside on a 0.4 s timer: look at the settled screen, not at the race
   const m = document.getElementById('modal'), rv = document.getElementById('rv');
   const scope = m && !m.classList.contains('hidden') ? '#modal' : rv && !rv.classList.contains('hidden') ? '#rv' : '#app';
   return window.__audit(scope);
@@ -89,6 +90,10 @@ const STATES = [
   { name: 'story-banner', setup: (t) => t.eval(() => { window.__adv = [Creek.ui.note, Creek.ui.onAdvance]; Creek.ui.advanceLabel = 'Finish: the final test ✓'; Creek.ui.seasonBar('storms test what you built.', () => {}); }),
     undo: (t) => t.eval(() => { Creek.ui.advanceLabel = null; Creek.ui.seasonBar(window.__adv[0], window.__adv[1]); }) },
   { name: 'viewmenu', setup: (t) => t.eval(() => Creek.ui.viewMenu()), undo: (t) => t.eval(() => document.getElementById('viewMenu').classList.add('hidden')) },
+  { name: 'bed-view', setup: (t) => t.eval(() => { const s = game.world.meta.streams[0], p = s.pts[Math.floor(s.pts.length * 0.4)]; game.setLens('bed'); game.focusOn(p[0], p[1], 5); }),      // the "Creek bed" view with its legend, and what the Look tool says there
+    wait: 300, undo: (t) => t.eval(() => { game.setLens('map'); game.fitCamera(); }) },
+  { name: 'look', setup: (t) => t.eval(() => { const s = game.world.meta.streams[0], p = s.pts[Math.floor(s.pts.length * 0.4)]; game.focusOn(p[0], p[1], 5); game.doLook(game.project(p[0], p[1])); }),
+    undo: (t) => t.eval(() => { Creek.ui.probe(null); game.fitCamera(); }) },
   { name: 'menu', setup: (t) => t.eval(() => { Creek.ui.menu(); }), undo: closeCard },
   { name: 'settings', setup: (t) => t.eval(() => { Creek.ui.settings(); }), undo: closeCard },
   { name: 'stormbox-open', setup: (t) => t.eval(() => document.getElementById('stormbar').classList.add('open')), undo: (t) => t.eval(() => document.getElementById('stormbar').classList.remove('open')) },

@@ -6,8 +6,11 @@ gullies. Dig swales and ponds, build check dams, plant grass, trees and willows,
 let decades go by: banks wear back, bends slide downstream and cut-off loops become oxbow lakes, while cut-down creeks either
 heal or get worse.
 
-The water runs on the graphics chip (shallow-water "virtual pipes" with Manning drag, soaking in, sediment pick-up and drop, bank
-slumping held by roots). The valley view is a reduced-complexity fluvial geomorphology model (compound-channel hydraulics,
+On the **stream table** you get one short stretch of creek and a year goes by in seconds: watch bends cut outside and build inside, a
+step in the bed climb upstream, a straightened ditch tear itself wide, and bare gravel split into braids until plants knit it together.
+
+The water runs on the graphics chip (shallow-water "virtual pipes" with Manning drag, soaking in, mud picked up and dropped, gravel
+rolling along the bed and swept to the inside of bends, banks eaten at the foot, slumping held by roots). The valley view is a reduced-complexity fluvial geomorphology model (compound-channel hydraulics,
 Meyer-Peter and Muller bedload, bank retreat and mass failure, meander migration and cutoffs, channel-evolution stages).
 
 ![The ranch map before (left) and after (right) the polish pass](docs/before-after.jpg)
@@ -30,5 +33,7 @@ Address options: `?free=1` skips the title card, `?level=0..3` forces a detail l
 
 - `NOTES.md`: how the game is put together, the folder map and what still needs checking.
 - `docs/EXTENSION_API.md`: how feature modules plug in.
+- `docs/CREEK_BED.md`: how the creek bed moves, and which numbers are from books and which are guesses.
+- `docs/STREAM_TABLE.md`: the stream table.
 - `docs/RIVER_SCALE.md`: the valley model.
 - `python3 tools/bundle.py out.html --embed` packs everything into one file that opens straight from disk, on a computer or a phone.

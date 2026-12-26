@@ -1,6 +1,7 @@
 /* Saving and loading the ranch. Module id "save", exposes Creek.save (described in docs/EXTENSION_API.md, "Cross-module ids").
    Where it lives: IndexedDB database "creek-care", two stores. "meta" holds a tiny record per slot (date, year, cash, a small
-   picture) so the Load card opens fast. "data" holds the heavy part (the land as two raw number arrays, plus the game state as JSON).
+   picture) so the Load card opens fast. "data" holds the heavy part (the land as two raw number arrays, the loose gravel and mud
+   packed small, plus the game state as JSON).
    Slots: "auto" (kept up to date by the game), "slot1", "slot2", "slot3" (the player's own).
    If IndexedDB is missing or blocked the game works exactly as before; saving then says so in plain words.
    Other code can add its own progress to a save with Creek.save.extraState (see the bottom). */
@@ -142,6 +143,38 @@
     return handled;
   }
 
+  // ---------------------------------------------------------------- the loose layer (gravel and fresh mud), packed small
+  // Most of the ranch has none, so only the cells that do are kept: for each one how many cells to skip since the last, and the two depths
+  // in millimetres, all as 16-bit numbers. (A film thinner than 3 mm is left out: it just counts as soil. That keeps saves small after a
+  // flood has left a trace of mud everywhere.)
+  function packLoose(L) {
+    const n = L.length / 4, out = [], mm = (v) => (v < 0.003 ? 0 : Math.min(65535, Math.round(v * 1000))); let last = 0;
+    for (let i = 0; i < n; i++) {
+      const g = mm(L[i * 4]), m = mm(L[i * 4 + 1]); if (!g && !m) continue;
+      let skip = i - last; while (skip > 65534) { out.push(65535, 0, 0); skip -= 65535; last += 65535; }       // a long empty stretch: skip that far, with nothing in it
+      out.push(skip, g, m); last = i + 1;
+    }
+    return Uint16Array.from(out).buffer;
+  }
+  /** Back to four numbers a cell, as sim.restore wants them. null if there is nothing usable (an old save). */
+  function unpackLoose(buf, n) {
+    if (!(buf instanceof ArrayBuffer) || buf.byteLength % 6) return null;
+    const a = new Uint16Array(buf), L = new Float32Array(n * 4); let at = 0;
+    for (let q = 0; q < a.length; q += 3) {
+      at += a[q]; if (a[q] === 65535) continue;
+      if (at >= n) return null;
+      L[at * 4] = a[q + 1] / 1000; L[at * 4 + 1] = a[q + 2] / 1000; at++;
+    }
+    return L;
+  }
+
+  /** For a save from before creek beds had gravel: the gravel the ranch starts with, as much of it as fits between that land and its rock. */
+  function firstLoose(T, gravel) {
+    const n = T.length / 4, L = new Float32Array(n * 4);
+    if (gravel && gravel.length === n) for (let i = 0; i < n; i++) if (gravel[i] > 0 && T[i * 4 + 2] === C.COVER.BARE) L[i * 4] = Math.max(0, Math.min(gravel[i], T[i * 4] - T[i * 4 + 1]));
+    return L;
+  }
+
   // ---------------------------------------------------------------- building a save
   /** Module state from game.registerState, one module at a time: a module whose state cannot be written as JSON is left out alone
       (copying them all in one go lost every module's state when one of them failed). */
@@ -198,14 +231,14 @@
       // everything that reads the graphics chip happens together, with nothing in between, so the pieces belong to the same moment
       let thumb = null; try { thumb = game.snapshot(240); } catch (e) { /* a save without a picture is still a save */ }
       if (Creek.perf && Creek.perf.wake) Creek.perf.wake(300);              // the picture borrowed the map for the thumbnail: draw the map again at once, even while resting
-      const T = game.sim.readTerrain(), M = game.sim.readMoisture(), state = buildState(), gen = ranchGen;
+      const T = game.sim.readTerrain(), M = game.sim.readMoisture(), L = packLoose(game.sim.readLoose()), state = buildState(), gen = ranchGen;
       stop();
-      const meta = { version: VERSION, time: Date.now(), level: game.level, year: game.year, season: game.season, cash: Math.round(game.cash), mode: ui.mode, thumb, bytes: T.byteLength + M.byteLength };
+      const meta = { version: VERSION, time: Date.now(), level: game.level, year: game.year, season: game.season, cash: Math.round(game.cash), mode: ui.mode, thumb, bytes: T.byteLength + M.byteLength + L.byteLength };
       rep.say('Checking there is room…', 0.3); if (!o.fast) await tick();
       const old = index[slot];
       if (!(await roomFor(meta.bytes, old && old.bytes))) throw fe('quota', MSG.quota);
       rep.say('Writing to this device…', 0.5); if (!o.fast) await tick();
-      await idbWrite(slot, meta, { T: T.buffer, M: M.buffer, state });
+      await idbWrite(slot, meta, { T: T.buffer, M: M.buffer, L, state });
       index[slot] = small(meta); writeIndex();
       if (gen === ranchGen) ranchSlot = slot;                              // (unless the ranch was started over while this was being written)
       if (slot !== 'auto') Creek.settings.set('save.lastSlot', slot);
@@ -235,7 +268,7 @@
     if (s.mapW !== undefined && (s.mapW !== C.mapW || s.mapH !== C.mapH)) throw fe('version', MSG.version);
     if (game.fields && s.uses.length !== game.fields.length) throw fe('version', MSG.version);
     if (!isFinite(s.cash) || !isFinite(s.year) || s.year < 1) throw fe('damaged', MSG.damaged);
-    return { meta: m, T: d.T, M: d.M, s };
+    return { meta: m, T: d.T, M: d.M, L: unpackLoose(d.L, bytes / 16), s };
   }
 
   function load(slot, opts) {
@@ -298,7 +331,8 @@
     game.stormHistory = hist; game.lastStorm = s.lastStorm ? (hist.length ? hist[hist.length - 1] : s.lastStorm) : null; game.baseline = s.baseline || null;
     game.analysis = null; game.undoState = null; game.upstreamFactor = num(s.upstreamFactor, 1);
     const onR = sim.onRestore; sim.onRestore = null;                       // one "terrain" event at the very end instead of one now
-    try { sim.restore(new Float32Array(rec.T), new Float32Array(rec.M)); } finally { sim.onRestore = onR; }
+    const T = new Float32Array(rec.T);
+    try { sim.restore(T, new Float32Array(rec.M), rec.L || firstLoose(T, game.world.gravel)); } finally { sim.onRestore = onR; }
     game.applyState(s.modules);                                              // module state registered with game.registerState
     const handled = runExtraLoad(s.extra, { slot, meta: rec.meta });
     let note = '';

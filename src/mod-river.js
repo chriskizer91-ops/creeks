@@ -230,7 +230,7 @@
   /** Re-carve the ranch map's creek and gullies by how far the valley model has moved them since the last time (or since the start). */
   function applyToRanch() {
     const m = S.model, sim = game.sim; if (!m || !sim) return 0;
-    const T = sim.readTerrain(), nx = sim.nx, ny = sim.ny, dx = sim.dx;
+    const T = sim.readTerrain(), G = sim.readLoose(), nx = sim.nx, ny = sim.ny, dx = sim.dx;      // G: the loose gravel and mud on top (already counted in the height)
     const ref = S.applied;
     let touched = 0;
     const reaches = m.reaches.filter((r) => r.ranch || r.main);
@@ -238,7 +238,7 @@
       const ns = r.nodes.filter((n) => n.ranch || r.ranch);
       if (ns.length < 2) return;
       const pts = ns.map((n) => [n.x - GEO.RX, n.y - GEO.RY]);
-      const pair = ns.map((n) => ({ a: ref.get(n.id) || geom(n), b: geom(n), reachVeg: n.veg }));
+      const pair = ns.map((n) => ({ a: ref.get(n.id) || geom(n), b: geom(n), reachVeg: n.veg, stones: n.tAll }));
       const reach = Math.max(...ns.map((n) => n.Wv / 2), 20);
       // bounding box of the band around this reach
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; pts.forEach((p) => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
@@ -263,6 +263,11 @@
         if (Math.abs(dz) < 0.015) continue;
         const k = (j * nx + i) * 4;
         T[k] += dz; if (T[k + 1] > T[k]) T[k + 1] = T[k];
+        // the loose layer: in the bed the valley model fills with gravel and scours gravel first; anywhere else what was there is dug off or buried
+        const room = Math.max(T[k] - T[k + 1], 0);
+        if (d <= gb.wb / 2) { G[k] = Math.min(Math.max(G[k] + dz, Math.min(lerp(A.stones, B.stones, bt), 0.3)), room); G[k + 1] = 0; }
+        else if (dz > 0) { G[k] = 0; G[k + 1] = 0; }
+        else { const mud = Math.min(-dz, G[k + 1]); G[k + 1] -= mud; G[k] = Math.min(Math.max(G[k] + dz + mud, 0), room); }
         // plants on the banks and bench of a creek the valley says is well planted
         if (d > gb.wb / 2 && d <= topHalf(gb) && Math.round(T[k + 2]) === C.COVER.BARE) {
           const veg = lerp(A.reachVeg, B.reachVeg, bt);
@@ -273,7 +278,7 @@
     });
     if (!touched) return 0;
     game.snapshotForUndo && game.snapshotForUndo();
-    sim.restore(T, null);
+    sim.restore(T, null, G);
     sim.undoOK = true;                 // restore() switches undo off, but the snapshot taken just above is still in place: keep it
     S.applied = m.snapshotProfile();
     S.appliedBefore = ref; S.justApplied = true;

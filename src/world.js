@@ -2,6 +2,7 @@
    generateWorld(cellSize) returns flat arrays (one RGBA group per cell):
      T = [ surface height (m), limestone height (m), cover type, growth 0..1 ]
      M = [ soil moisture, soil type (0 clay / 1 loam), organic matter 0..1, field number (0 = none) ]
+     gravel = metres of loose stones lying on top, one number per cell (it is already counted in the surface height)
    plus `meta`: the creeks, the fields, the farmstead, where upstream water arrives.
    Any renderer (the flat map now, a 3D view later) can read the same arrays.
 
@@ -58,6 +59,31 @@
       if (d2 < bd) { bd = d2; ba = L.arc[i] + t * Math.sqrt(s[o + 4]); }
     }
     out.d = Math.sqrt(bd); out.arc = ba;
+  }
+
+  /** Like nearest, but also says which side of the creek the point is on: out.off = metres to the left (+) or right (-) of the
+      line, looking along +x -> +y the way the normal (-ty, tx) points. */
+  function nearestSide(L, px, py, out) {
+    nearest(L, px, py, out);
+    let i = 0; const a = L.arc; while (i < a.length - 2 && a[i + 1] < out.arc) i++;
+    const o = i * 5, s = L.seg, t = clamp((out.arc - a[i]) / Math.sqrt(s[o + 4]), 0, 1), qx = px - s[o] - t * s[o + 2], qy = py - s[o + 1] - t * s[o + 3];
+    out.off = out.d * (-s[o + 3] * qx + s[o + 2] * qy < 0 ? -1 : 1);
+  }
+  /** Where the gravel bars of a creek lie: for every point of its line a number from -1 (bar on the right) to +1 (bar on the left).
+      Gravel gathers on the inside of a bend; where the creek runs nearly straight the bars change sides every five to seven
+      channel widths, as they do in real gravel creeks. Between two bars the number passes through 0: a riffle from bank to bank. */
+  function barSides(L) {
+    const n = L.pts.length, turn = new Float64Array(n), out = new Float64Array(n);
+    for (let i = 1; i < n - 1; i++) {
+      const p = L.pts[i - 1], q = L.pts[i], r = L.pts[i + 1], ax = q[0] - p[0], ay = q[1] - p[1], bx = r[0] - q[0], by = r[1] - q[1];
+      turn[i] = Math.atan2(ax * by - ay * bx, ax * bx + ay * by) / Math.max(1, 0.5 * (L.arc[i + 1] - L.arc[i - 1]));    // + = turning toward the left-hand normal
+    }
+    for (let i = 0; i < n; i++) {
+      let k = 0, w = 0; for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) { const g = 4 - Math.abs(j - i); k += g * turn[j]; w += g; }
+      const bend = clamp(k / w / 0.004, -1, 1), a = L.arc[i];
+      out[i] = clamp(1.2 * bend + (1 - 0.5 * Math.abs(bend)) * 1.15 * Math.sin(a / 24 + 1.6 * Math.sin(a / 170)), -1, 1);
+    }
+    return (arc) => { let i = 0; while (i < n - 2 && L.arc[i + 1] < arc) i++; return out[i] + (out[i + 1] - out[i]) * clamp((arc - L.arc[i]) / (L.arc[i + 1] - L.arc[i]), 0, 1); };
   }
 
   function buildStreams() {
@@ -180,7 +206,7 @@
   const SEED_X = Float64Array.from(FIELD_SEEDS.map(f => f[1])), SEED_Y = Float64Array.from(FIELD_SEEDS.map(f => f[2]));
   const SOM_BASE = { till: 0.20, notill: 0.35, prairie: 0.55, pasture_cont: 0.25, pasture_rot: 0.4, woods: 0.6, wild: 0.30 };
 
-  /** Build rows j0..j1-1 of the world. Returns slabs of T and M plus per-field sums. */
+  /** Build rows j0..j1-1 of the world. Returns slabs of T, M and gravel plus per-field sums. */
   function generateSlab(dx, j0, j1) {
     const P = prepare(dx), { nx, ny, streams, farm, padW, padH, rects, fields, corrMainId, corrTribIds, cellStream, R1, fz0 } = P;
     const hj0 = Math.max(0, j0 - 1), hj1 = Math.min(ny, j1 + 1), hrows = hj1 - hj0;
@@ -190,7 +216,8 @@
       cellStream(i, j); const c = (j - hj0) * nx + i;
       zA[c] = R1.z; zb[c] = R1.bz; wg[c] = R1.wgt; dm[c] = R1.dm; bdA[c] = R1.bd; carveA[c] = R1.carve; bkA[c] = R1.bk; tnA[c] = R1.tn;
     }
-    const rows = j1 - j0, T = new Float32Array(rows * nx * 4), M = new Float32Array(rows * nx * 4);
+    const rows = j1 - j0, T = new Float32Array(rows * nx * 4), M = new Float32Array(rows * nx * 4), gravel = new Float32Array(rows * nx);
+    const barAt = barSides(streams[0].line), BED = 0.28, near = {};          // BED = how far under the creek bed the limestone lies (m)
     const sums = fields.map(() => ({ n: 0, x: 0, y: 0 }));
     const inRect = (r, x, y) => x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
     const nSeeds = SEED_X.length;
@@ -212,6 +239,17 @@
       if (st.id !== 'main' && bd < st.wbed + st.run) B = zbd;
       if (B > z - 0.05 && !(bd < st.wbed + 0.5)) B = z - 0.05;
       if (B > z) B = z;
+
+      // loose stones: bars and pools along the main creek (thin over the limestone in the pools), a patchy skin in the gullies
+      let gr = 0;
+      if (bkA[c] === 0 && bd < st.wbed + 2.5) {
+        nearestSide(st.line, x, y, near);
+        const side = barAt(near.arc), u = near.off / st.wbed * (side < 0 ? -1 : 1), k = Math.abs(side);          // u: -1 foot of the far bank .. 1 foot of the bank the bar lies on
+        const lie = 0.42 * k * sstep(-0.25, 0.85, u) - 0.18 * k * Math.exp(-Math.pow((u + 0.5) / 0.42, 2)) + 0.07 * (1 - k) + 0.05 * (vnoise(x / 5, y / 5) - 0.5);
+        const surf = zb[c] + lie;
+        if (bd < st.wbed) { z = surf; B = Math.min(zb[c] - BED + 0.34 * (vnoise(x / 11, y / 11 + 31) - 0.5), z); gr = z - B; }
+        else if (surf > z) { gr = surf - z; z = surf; }                                     // the bar laps up on the foot of the bank
+      } else if (st.headcut && bd < st.wbed + 1.2 && carveA[c] > 0.05) gr = clamp((vnoise(x / 7, y / 7 + 17) - 0.45) * 0.16, 0, Math.min(0.07, z - B));
 
       const wl = 560 + 130 * (vnoise(y / 260, 3.3) - 0.5) * 2 + 60 * (vnoise(x / 70, y / 70) - 0.5);
       const soil = (x < wl || vnoise(x / 60 + 9, y / 60) > 0.84) ? 1 : 0;
@@ -247,11 +285,12 @@
       if ((onR1 || onR2) && !inChan) { cover = CV.ROAD; growth = 1; }
       if (!rect && cover !== CV.ROAD) { const wx = x - (farm.x + 62), wy = y - (farm.y - 5); if (wx * wx + wy * wy < 400 && nz2 > 0.3) { cover = CV.TREE; growth = 1; som = 0.5; } }
 
+      gravel[k4 / 4] = rect ? 0 : gr;
       T[k4] = z; T[k4 + 1] = Math.min(B, z); T[k4 + 2] = cover; T[k4 + 3] = growth;
       M[k4] = 0.1; M[k4 + 1] = soil; M[k4 + 2] = clamp(som + (nz - 0.5) * 0.1, 0.03, 0.9); M[k4 + 3] = (cover === CV.ROOF || cover === CV.ROAD) ? 0 : fid;
       if (fid && cover !== CV.ROOF && cover !== CV.ROAD) { const s = sums[fid - 1]; s.n++; s.x += x; s.y += y; }
     }
-    return { j0, j1, nx, T, M, sums };
+    return { j0, j1, nx, T, M, gravel, sums };
   }
 
   /** The facts about the land that are not per-cell numbers. `sumsList` = per-field sums from every slab. */
@@ -287,13 +326,13 @@
   function joinSlabs(dx, slabs) {
     const nx = Math.round(W / dx), ny = Math.round(H / dx);
     slabs.sort((a, b) => a.j0 - b.j0);
-    let T, M;
-    if (slabs.length === 1) { T = slabs[0].T; M = slabs[0].M; }
+    let T, M, gravel;
+    if (slabs.length === 1) { T = slabs[0].T; M = slabs[0].M; gravel = slabs[0].gravel; }
     else {
-      T = new Float32Array(nx * ny * 4); M = new Float32Array(nx * ny * 4);
-      slabs.forEach(s => { T.set(s.T, s.j0 * nx * 4); M.set(s.M, s.j0 * nx * 4); });
+      T = new Float32Array(nx * ny * 4); M = new Float32Array(nx * ny * 4); gravel = new Float32Array(nx * ny);
+      slabs.forEach(s => { T.set(s.T, s.j0 * nx * 4); M.set(s.M, s.j0 * nx * 4); gravel.set(s.gravel, s.j0 * nx); });
     }
-    return { nx, ny, dx, T, M, meta: buildMeta(dx, slabs.map(s => s.sums)) };
+    return { nx, ny, dx, T, M, gravel, meta: buildMeta(dx, slabs.map(s => s.sums)) };
   }
 
   function generateWorld(dx) {

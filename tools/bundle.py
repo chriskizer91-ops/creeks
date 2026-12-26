@@ -49,7 +49,7 @@ parts = [rd('src/%s.js' % n) for n in order]
 parts.insert(1, assets_js) if assets_js else None          # right after config.js, which creates Creek
 js = '\n'.join(parts + mod_src + [rd('src/main.js')])
 worker = 'self.window = self;\n' + rd('src/config.js') + '\n' + rd('src/world.js') + \
-    '\nonmessage = function (e) { const d = e.data, r = Creek.generateSlab(d.dx, d.j0, d.j1); postMessage(r, [r.T.buffer, r.M.buffer]); };\n'
+    '\nonmessage = function (e) { const d = e.data, r = Creek.generateSlab(d.dx, d.j0, d.j1); postMessage(r, [r.T.buffer, r.M.buffer, r.gravel.buffer]); };\n'
 assert '</script' not in worker and '</script' not in js
 scripts = '\n<script type="text/plain" id="worker-src">\n' + worker + '\n</script>\n<script>\n' + js + '\n</script>\n'
 if '--fragment' in sys.argv:

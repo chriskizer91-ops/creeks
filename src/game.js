@@ -44,7 +44,11 @@
       legend: { title: 'Deepest water, last storm', ramp: ['#9ed1eb', '#4d8fbf', '#0f2e73'], left: '4 in', right: '10 ft', note: 'No colour: it stayed dry.' } },
     { id: 'storm', label: '🟠 Storm cuts',   lens: 4, toast: 'What the last storm did: red = cut away, blue = dropped. Watch it while a storm runs.',
       desc: 'What the last storm cut away (red) and dropped (blue). It changes while a storm runs.',
-      legend: { title: 'Soil moved by the last storm', ramp: ['#b81a12', '#f39c4e', '#dcd6ca', '#79b6e8', '#144ea8'], left: 'cut away', right: 'dropped', note: 'Full colour is 1½ ft or more. Pale blue: where it flooded a foot deep or more.' } }
+      legend: { title: 'Soil moved by the last storm', ramp: ['#b81a12', '#f39c4e', '#dcd6ca', '#79b6e8', '#144ea8'], left: 'cut away', right: 'dropped', note: 'Full colour is 1½ ft or more. Pale blue: where it flooded a foot deep or more.' } },
+    { id: 'bed',   label: '🪨 Creek bed',    lens: 5, toast: 'What lies on the creek bed: gold = gravel, dark = fresh mud, red = bare soil, pale blue = bare rock.',
+      desc: 'Where gravel and fresh mud lie, and where the creek is stripped bare.',
+      legend: { title: 'What lies on the creek bed', ramp: ['#fae69e', '#edad3d', '#9e5c12'], left: 'thin gravel', right: '3 ft',
+        items: [['#5e5058', 'fresh mud'], ['#b5452e', 'bare soil, easy to cut'], ['#a8d6e6', 'bare limestone']] } }
   ];
 
   function Game(canvas) {
@@ -542,6 +546,7 @@
       rainNow: 0, rainPeak: this.rainAt(size, C.stormBurst * 0.5),                 // the weather visuals compare the rain now with the storm's peak
       rec: { t: [0], rain: [0], Qin: [0], Qout: [0], mudQ: [0] }, recEvery: (C.stormBurst + C.stormTail) / 380, nextRec: 0, last: null   // the graph record, thinned as it goes
     };
+    this.storm.creek0 = this._guard('the creek bed before the storm', () => this.creekBefore(this.storm.before)) || null;       // for the "dropped in the creek" lines of the report
     this.turbo = !!opts.turbo; this.sim.setRain(0);
     this.bumpTerrain();
     this.cbs.stormStart && this.cbs.stormStart(this.storm);
@@ -594,6 +599,33 @@
     const out = {}; Object.keys(rec).forEach(k => { out[k] = idx.map(i => rec[k][i]); }); return out;
   }
 
+  /** What the creek and the gullies look like just before a storm (T = the land then), kept small: only their own cells, with the gravel and
+      mud lying there and whether the cell is on or above a bank (more than 2.5 ft over the lowest ground near it). */
+  G.creekBefore = function (T) {
+    const sim = this.sim;
+    if (!this._creekCells || this._creekCells.world !== this.world) {            // which cells are creek or gully never changes on a ranch: work it out once
+      const M = sim.readMoisture(), isC = this.fields.map((f) => f.kind === 'corridor'), mainId = isC.indexOf(true) + 1, cell = [], main = [];
+      for (let i = 0; i < sim.nx * sim.ny; i++) { const f = Math.round(M[i * 4 + 3]); if (f && isC[f - 1]) { cell.push(i); main.push(f === mainId ? 1 : 0); } }
+      this._creekCells = { world: this.world, cell: Uint32Array.from(cell), main: Uint8Array.from(main) };
+    }
+    const cc = this._creekCells, m = cc.cell.length, L = sim.readLoose(), B = sim._read(sim.tex.B, 0, 0, sim.nx, sim.ny);       // B = the lowest ground near each cell
+    const c = { cell: cc.cell, main: cc.main, gravel: new Float32Array(m), mud: new Float32Array(m), bank: new Uint8Array(m) };
+    for (let q = 0; q < m; q++) { const k = c.cell[q] * 4; c.gravel[q] = L[k]; c.mud[q] = L[k + 1]; c.bank[q] = T[k] - B[k] > 0.75 ? 1 : 0; }
+    return c;
+  };
+  /** What a storm did in the creek and the gullies: m3 of gravel and mud it dropped there (cells that ended with more than they had), m3 of
+      gravel it took from other spots, and m2 of bank it cut down by a foot or more (mainBank = Plum Creek alone). */
+  G.creekAfter = function (c, before, after, water) {
+    const sim = this.sim, L = sim.readLoose(), a = sim.dx * sim.dx, o = { gravelDropped: 0, gravelTaken: 0, mudDropped: 0, bankLost: 0, mainBankLost: 0 };
+    for (let q = 0; q < c.cell.length; q++) {
+      const k = c.cell[q] * 4, dg = L[k] - c.gravel[q], dm = L[k + 1] + water[k + 1] - c.mud[q];       // (the mud still in the water settles where it stands)
+      if (dg > 0) o.gravelDropped += dg * a; else o.gravelTaken -= dg * a;
+      if (dm > 0) o.mudDropped += dm * a;
+      if (c.bank[q] && after[k] - before[k] < -0.3) { o.bankLost += a; if (c.main[q]) o.mainBankLost += a; }
+    }
+    return o;
+  };
+
   G.finishStorm = function () {
     const st = this.storm; this.storm = null; this.turbo = false; this.sim.setRain(0); this.sim.setSources([]);
     this.weather.rain = 0; this.weather.flash = 0;
@@ -617,6 +649,7 @@
       soilLost: lostAll, infilVol, soakShare: st.rainVol > 0 ? infilVol / st.rainVol : 0, floodHa: flood / 1e4,
       fields: per.map((p, i) => ({ id: i + 1, lostPerHa: this.fields[i].area ? p.lost / (this.fields[i].area / 1e4) : 0, infilMm: p.n ? p.infil / p.n * 1000 : 0, floodHa: p.flood / 1e4 })),
       an, somMean: this.meanSom(M), groundwater: this.groundwater,
+      creek: st.creek0 ? this._guard('the creek bed after the storm', () => this.creekAfter(st.creek0, st.before, after, sim.readWater())) || null : null,   // {gravelDropped, gravelTaken, mudDropped (m3), bankLost, mainBankLost (m2)}
       series: thin(st.rec, 400)      // {t, rain, Qin, Qout, mudQ}: at most 400 points each, for graphs
     };
     this.lastStorm = res; this.analysis = an;

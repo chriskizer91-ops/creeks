@@ -2,7 +2,7 @@
    against what real creeks do. Each check says in words what it expects.
 
      node tools/creek-test.js              everything (about 3 minutes on 4 cores without a graphics card)
-     node tools/creek-test.js bends step   only these groups: balance bends step bare roots stones tools
+     node tools/creek-test.js bends step   only these groups: balance bends step bare roots stones spill tools
 
    Groups run side by side, two at a time. Exit code 1 if anything fails. */
 'use strict';
@@ -56,11 +56,14 @@ const GROUPS = {
     check('step', 'the digging works its way upstream', z.mid > a.mid + 0.1, '50 m up: ' + f2(a.mid) + ' m down after 1 year, ' + f2(z.mid) + ' m after 4');
     check('step', 'what it digs out fills the hole below', z.below < -0.2, 'below the step the bed came up ' + f2(-z.below) + ' m');
   },
-  /** Gravel without plants splits into braids; the same reach with seeds has fewer threads. */
+  /** Gravel without plants stays split into several streams; block the side streams, plant willow, and it draws together. */
   async bare() {
-    const [no, yes] = await Promise.all([run({ setup: 'bare', settings: { weather: 'steady', seeds: false } }, 5), run({ setup: 'bare' }, 5)]); sane('bare', no);
-    check('bare', 'bare gravel splits into braids', no.m.threads > 1.7, f2(no.m.threads) + ' threads');
-    check('bare', 'without plants it spreads wider than with them', no.m.width > yes.m.width * 1.05, f1(no.m.width) + ' m bare, ' + f1(yes.m.width) + ' m with seeds landing');
+    const plant = async (f, pile) => f.eval((pile) => { const { run } = F; if (pile) for (const s of [-1, 1]) for (let y = 8; y < 345; y += 4) for (let o = 13; o < 24; o += 4) for (let n = 0; n < 8; n++) run.tool('pile', run.setup.line(y) + s * o, y, 4, 0.05); for (const s of [-1, 1]) for (let y = 5; y < 355; y += 4) for (let o = 11; o < 44; o += 4) run.tool(o < 28 ? 'willow' : 'grass', run.setup.line(y) + s * o, y, 4, 0.05); }, pile);
+    const go = async (planted) => { const f = await F.open({ setup: 'bare', dx: 2, settings: { weather: 'normal' } }); try { const t = []; if (planted) await plant(f, true); for (let y = 0; y < 6; y++) { if (planted && (y === 1 || y === 3)) await plant(f, false); await f.year(); t.push((await f.measure()).threads); } return { t, m: await f.measure(), errors: f.errors.slice() }; } finally { await f.close(); } };
+    const [no, yes] = await Promise.all([go(false), go(true)]), late = (r) => r.t.slice(2).reduce((a, b) => a + b, 0) / 4; sane('bare', no); sane('bare', yes);
+    check('bare', 'left alone, bare gravel stays split into several streams', late(no) > 1.5, 'streams each year: ' + no.t.map(f2).join(', '));
+    check('bare', 'with the side streams blocked and willows planted, it draws together', late(yes) < 1.4 && late(yes) < late(no) - 0.3, 'streams each year: ' + yes.t.map(f2).join(', '));
+    check('bare', 'without plants it takes more land from its banks', no.m.taken > 2 * yes.m.taken, f1(no.m.taken) + ' m2 bare, ' + f1(yes.m.taken) + ' m2 planted');
   },
   /** Roots hold a bank: willows all along the banks against none. */
   async roots() {
@@ -76,6 +79,16 @@ const GROUPS = {
     const [fed, starved] = await Promise.all([go(true), go(false)]);
     check('stones', 'with no stones arriving the upper bed digs down', top(starved) < top(fed) - 0.1, 'bed change near the top: ' + f2(top(fed)) + ' m fed, ' + f2(top(starved)) + ' m starved');
   },
+  /** Log steps fill a ditch until floods spill over the valley floor: what they leave there is a smooth sheet, not a checkerboard. */
+  async spill() {
+    const f = await F.open({ setup: 'ditch', dx: 2 });
+    try {
+      await f.eval(() => { const { run, sim } = F, L = run.setup.line; for (let y = 45; y < 345; y += 30) for (let n = 0; n < 3; n++) for (let x = L(y) - 8; x <= L(y) + 8; x += 2) if (10 + run.setup.fall * (360 - y) - sim.probe(x, y).h > 0.35) run.tool('step', x, y, 1.5, 0.05); });
+      await f.year(); await f.year(); const m = await f.measure();
+      check('spill', 'log steps fill the ditch behind them', m.bedChange > 0.15, 'bed up ' + f2(m.bedChange) + ' m in two years');
+      check('spill', 'mud settles in sheets, not in a checkerboard', m.checker < 10, m.checker + ' odd cells');
+    } finally { await f.close(); }
+  },
   /** The player's tools do what they say, and undo takes them back, stones and all. */
   async tools() {
     const f = await F.open({ setup: 'bends', dx: 2 });
@@ -85,11 +98,21 @@ const GROUPS = {
         run.mark(); for (let i = 0; i < 20; i++) run.tool('gravel', x, y, 6, 0.05); const a = P(x, y); o.gravelUp = a.h - h0; o.gravel = a.gravel;
         run.undo(); const b = P(x, y); o.back = Math.abs(b.h - h0); o.gravelBack = b.gravel;
         run.mark(); for (let i = 0; i < 20; i++) run.tool('dig', x, y, 6, 0.05); o.dug = h0 - P(x, y).h; run.undo();
+        // scoring: ground moved by hand is neither the creek's credit nor its blame, and a flood plain dug lower down counts as lower banks
+        const m0 = run.measure(); run.mark(); for (let q = 150; q < 200; q += 7) { const c = run.setup.line(q); for (let i = 0; i < 34; i++) run.tool('pile', c, q, 11, 0.05); } const m1 = run.measure(); run.undo(); o.cheat = m1.given - m0.given;
+        run.mark(); for (let q = 0; q <= 360; q += 9) for (const s of [-1, 1]) for (let i = 0; i < 14; i++) run.tool('dig', run.setup.line(q) + s * 17, q, 13, 0.05); const m2 = run.measure(); run.undo(); const m3 = run.measure();
+        o.bank0 = m0.bankHeight; o.bankDug = m2.bankHeight; o.blame = m2.taken; o.dugArea = m2.dug; o.bankBack = m3.bankHeight; o.dugBack = m3.dug;
         run.mark(); run.tool('willow', x, y, 6, 0.05); o.willow = P(x, y).cover; run.undo(); o.undone = P(x, y).cover;
-        run.tool('step', 120, 100, 3, 0.05); run.tool('step', 120, 100, 3, 0.05); o.step = P(120, 100).cover; return o;
+        run.tool('step', 120, 100, 3, 0.05); run.tool('step', 120, 100, 3, 0.05); o.step = P(120, 100).cover;
+        // seedlings: bare the whole table and let a 1% chance fall on it five times
+        const T = sim.readTerrain(), bare = (a) => { let n = 0; for (let i = 2; i < a.length; i += 4) if (a[i] === 0) n++; return n; }; for (let i = 0; i < T.length; i += 4) if (T[i + 2] !== 8) T[i + 2] = 0;
+        sim.restore(T, null, null); const n0 = bare(T); for (let i = 0; i < 5; i++) sim.sprout(0.01, 0, 1.1); o.seeds = 1 - bare(sim.readTerrain()) / n0; return o;
       });
       check('tools', 'gravel goes down as gravel and undo takes it back', r.gravelUp > 0.3 && Math.abs(r.gravel - r.gravelUp) < 0.02 && r.back < 1e-4 && r.gravelBack < 1e-3, 'laid ' + f2(r.gravel) + ' m, left after undo ' + f2(r.gravelBack));
       check('tools', 'dig digs, willow plants, log step builds', r.dug > 0.3 && r.willow === 6 && r.undone !== 6 && r.step === 8, 'dug ' + f2(r.dug) + ' m');
+      check('tools', 'filling the creek by hand does not count as land it built', Math.abs(r.cheat) < 1, 'counted ' + f1(r.cheat) + ' m2');
+      check('tools', 'a flood plain dug lower down counts as lower banks, and is not blamed on the creek', r.bankDug < r.bank0 - 0.4 && r.blame < 1 && r.dugArea > 1000 && Math.abs(r.bankBack - r.bank0) < 0.01 && r.dugBack === 0, 'banks ' + f2(r.bank0) + ' to ' + f2(r.bankDug) + ' m, ' + f2(r.bankBack) + ' after undo');
+      check('tools', 'the dice for seedlings are fair', r.seeds > 0.035 && r.seeds < 0.055, 'five throws at 1% each: ' + (100 * r.seeds).toFixed(1) + '% came up');
       check('tools', 'no errors', !f.errors.length, f.errors[0]);
     } finally { await f.close(); }
   }

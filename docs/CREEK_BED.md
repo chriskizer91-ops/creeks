@@ -9,7 +9,7 @@ ranch and the stream table (`docs/STREAM_TABLE.md`).
 | What | In plain words | Where (`sim.js`) |
 |---|---|---|
 | **The current near the bed** | The speed is averaged over a few squares, and the engine works out how sharply the water is turning. That is carried a little way downstream, because the swirl in a bend takes time to start and to stop. | `shear` |
-| **Mud** | Fast water picks soil up, slow water drops it. Mud that has just settled washes out again more easily than old soil. A skin of gravel shields the soil below it. | `erode` |
+| **Mud** | Fast water picks soil up, slow water drops it. In deep water it takes longer to sink, so it travels further. Where a flood climbs out of the creek it slows down and drops most of its mud right beside the bank, which is how the low ridges along real creeks (natural levees) are made. Mud that has just settled washes out again more easily than old soil. A skin of gravel shields the soil below it. | `erode` |
 | **Gravel** | Stones do not float along, they roll. Below a certain push nothing moves; above it they roll faster and faster. | `bed`, `rolls` |
 | **Bends** | In a bend the water turns over like a corkscrew: fast at the top toward the outside, and along the bed toward the inside. It sweeps stones to the inside, so a bar builds there and the outside gets deep. | `bed`, `rolls` |
 | **Banks** | The current eats at the foot of a bank, hardest on the outside of a bend. Roots hold it, but only as deep as they reach: a bank taller than its roots is eaten from under them. | `bed`, `eats` |
@@ -40,6 +40,7 @@ These were set by running the four stream-table reaches and looking at the resul
   than the water does, so a year is a few seconds of play. The usual name for this is a morphological factor.
 - **How fast banks go** (`bed.bankK`, `bed.bankTau`, `bed.bankBend`). The form is standard (nothing below a threshold, then in step with the extra push),
   the numbers are guesses. So "3 feet a year" in the game means "fast", not a prediction.
+- **How fast the mud sinks** (`sim.fall`, 3 cm a second). That is about right for fine sand; real clay sinks far more slowly and mostly leaves with the flood.
 - **How tough the soil under the stones is** (`phys.soft`).
 - **Seeds and growth** (`sprout`).
 

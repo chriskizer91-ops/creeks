@@ -3,7 +3,7 @@
    lives in shade.js, which the 3D view (mod-view3d.js) uses too, so the two always look the same.
    This file only adds the camera of the flat map: pixels to metres, the paper around the ranch, rain on the glass.
 
-   Views (lens): 0 map · 1 soil health · 2 soil lost / gained since the start · 3 how deep the last flood got · 4 what the last storm cut away / dropped
+   Views (lens): 0 map · 1 soil health · 2 soil lost / gained since the start · 3 how deep the last flood got · 4 what the last storm cut away / dropped · 5 the creek bed
    Extras (state.extras, from other modules): flow lines, the trace, the section line, and the storm weather. */
 (function () {
   const C = Creek.CONFIG, GL = Creek.GLSL;

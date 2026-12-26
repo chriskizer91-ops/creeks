@@ -621,7 +621,7 @@
         onClick: (on) => { if (on) { if (set.get('stormgraph.min', false) && !live.active) set.set('stormgraph.min', false); panel.show(); } else panel.hide(); autoOpened = false; } });
       ui.addMenuItem({ label: '📈 Storm graph', onClick: () => { if (set.get('stormgraph.min', false)) set.set('stormgraph.min', false); panel.show(); autoOpened = false; } });
       // (not while the valley view covers the ranch: the graph would open unseen behind it)
-      Creek.shortcuts.add({ key: 'g', desc: 'Show or hide the storm graph', fn: () => { if (!game.ready || (Creek.river && Creek.river.isOpen && Creek.river.isOpen())) return false; panel.toggle(); autoOpened = false; } });
+      Creek.shortcuts.add({ key: 'g', desc: 'Show or hide the storm graph', fn: () => { if (!game.ready || (Creek.river && Creek.river.isOpen && Creek.river.isOpen()) || (Creek.bench && Creek.bench.isOpen && Creek.bench.isOpen())) return false; panel.toggle(); autoOpened = false; } });
       ui.addSetting({ id: 'stormgraph.auto', label: 'Open the storm graph when a storm starts', help: 'You can always open it with the Graph button.', type: 'toggle', default: true });
       ui.addSetting({ id: 'stormgraph.cfs', label: 'Graph in cubic feet per second (cfs)', help: 'Off shows cubic metres per second (m³/s).', type: 'toggle', default: false });
 

@@ -30,7 +30,11 @@ function pageSetup(o) {
       const x = i % nx, y = (i / nx) | 0;      // sawtooth: neighbours flipping up, down, up, down across three steps in a row
       if (x > 1 && x < nx - 2 && y > 2 && y < ny - 3 && Math.abs(D(i)) > 0.05) { sn++; const a = D(i) - D(i - 1), b = D(i + 1) - D(i), c = D(i + 2) - D(i + 1); if (a * b < 0 && b * c < 0 && Math.min(Math.abs(a), Math.abs(b), Math.abs(c)) > 0.12) saw++; }
     }
-    return Object.assign(r, { neg, vmax, saw: sn ? saw / sn : 0 });
+    // checkerboard: a cell that went one way while its four neighbours went the other, and the four on its corners went with it
+    // (without the corners a bank running slantwise over the cells would count)
+    const lap = (k) => D(k) - (D(k - 1) + D(k + 1) + D(k - nx) + D(k + nx)) / 4; let checker = 0;
+    for (let j = 3; j < ny - 3; j++) for (let i = 3; i < nx - 3; i++) { const k = j * nx + i, a = lap(k); if (Math.abs(a) > 0.05 && Tn[k * 4 + 2] !== 8 && [k - 1, k + 1, k - nx, k + nx].every((q) => { const b = lap(q); return b * a < 0 && Math.abs(b) > 0.03; }) && [k - nx - 1, k - nx + 1, k + nx - 1, k + nx + 1].every((q) => lap(q) * a > 0)) checker++; }
+    return Object.assign(r, { neg, vmax, saw: sn ? saw / sn : 0, checker });
   };
   /** At each bend's sharpest point (and just below it, where the push is hardest): how the bed changed on the inside and the outside half
       of the channel, and how far the outside bank has moved back (m). */

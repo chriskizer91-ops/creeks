@@ -19,8 +19,14 @@ It is separate from the ranch: its own canvas, its own engine (the same code, `s
 |---|---|---|
 | `bends` | a healthy winding creek: the outside of a bend wears back, a gravel bar grows on the inside, the creek slides sideways and keeps its width | build new land inside the bends |
 | `ditch` | a creek that was straightened: deep, narrow, no room to flood, so it digs and its banks fall in | bring the banks down |
-| `step` | the creek below has cut down, leaving a step in the bed that eats its way upstream (a headcut) | hold it in the bottom half |
+| `step` | the creek below has cut down, leaving a step in the bed that eats its way upstream (a headcut) | keep it below the dashed line |
 | `bare` | gravel and no plants: the water splits into braids. Roots are what knit it into one channel | knit it together |
+
+Doing nothing wins only the first reach: that one is there to be watched. The ditch is lost once the creek has taken 14,000 square feet of land,
+the step once it has dug its way past the dashed line, 100 m above where it starts. The bare gravel stays split into about two streams for as long as nobody works on it. Ground the player moves by hand is never counted as the creek's work (`run.byHand`), a flood plain dug
+lower counts as lower banks, and a lost task stays lost until the reach is started over. The numbers live in `GOALS` in `src/bench-core.js`.
+
+Every reach starts with low water standing in its channel (`world.water`), so the creek is running from the first moment.
 
 ## How the view is used (the contract between `mod-bench.js` and `bench-view.js`)
 
@@ -28,9 +34,10 @@ It is separate from the ranch: its own canvas, its own engine (the same code, `s
 const view = new Creek.BenchView(gl, run, { quality: 'auto' });   // gl: the stream table's own WebGL2 context
 view.setRun(run)                       // another reach
 view.resize(cssW, cssH, dpr)           // after the canvas changed size
-view.draw({ time, dt, lens, brush: {x, y, r, on, tool}, slice: {y, on}, line: {y, on, label} })
+view.draw({ time, dt, lens, brush: {x, y, r, on, tool}, slice: {y, on, x, half}, line: {y, on, label} })
       // lens: 'land' (as it looks) | 'moved' (red cut, blue built since the start) | 'push' (how hard the current pushes on the bed)
-      // slice: the cross-section line shown on the block.  line: a line across the block the task cares about
+      // slice: the cross-section line shown on the block; with x and half, only x - half .. x + half is drawn bright.  line: a line across the block the task cares about
+      // plants grow, trees fall and the camera glides by `time`. `dt` only tells the view how fast the device is: send 0 while nothing moves
 view.pick(px, py) -> {x, y} | null     // canvas CSS px -> metres on the table
 view.project(x, y) -> {x, y, visible}  // metres -> canvas CSS px
 view.orbit(dx, dy)   view.pan(dx, dy)  // drag distances in CSS px

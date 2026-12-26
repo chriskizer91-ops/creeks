@@ -216,7 +216,7 @@
   function pump() {
     if (!pumpTimer && (toasts.length || letterQueue.length)) pumpTimer = setInterval(() => guard('pump', pumpTick), 500);
   }
-  const riverOpen = () => !!(Creek.river && Creek.river.isOpen && Creek.river.isOpen());
+  const riverOpen = () => !!((Creek.river && Creek.river.isOpen && Creek.river.isOpen()) || (Creek.bench && Creek.bench.isOpen && Creek.bench.isOpen()));
   function pumpTick() {
     if (!toasts.length && !letterQueue.length) { clearInterval(pumpTimer); pumpTimer = 0; return; }
     if (modalOpen() || !game.ready || riverOpen()) return;          // the valley view covers the ranch: keep the news for later

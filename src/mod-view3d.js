@@ -576,7 +576,7 @@ void main(){ o = vec4(v_p.xy, hAt(v_p.xy), 1.); }`;
     return V.az === V.azT && V.pitch === V.pitchT && Math.abs(V.tzGoal - V.tz) <= 1e-3 && !shiftPan && performance.now() - V.movedT > 300;
   }
   /** The valley view (river module) covers the map: the 3D keys must not turn a camera nobody can see. */
-  const riverOpen = () => !!(Creek.river && Creek.river.isOpen && Creek.river.isOpen());
+  const riverOpen = () => !!((Creek.river && Creek.river.isOpen && Creek.river.isOpen()) || (Creek.bench && Creek.bench.isOpen && Creek.bench.isOpen()));
 
   /** Every frame, before drawing: ease the camera, follow the ground height, keep the flat map's camera in step (so the contour spacing and brush follow the zoom). */
   function frame(dt) {

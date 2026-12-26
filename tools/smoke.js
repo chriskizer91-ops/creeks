@@ -3,7 +3,9 @@
    Usage:  node tools/smoke.js [root] [extra query, e.g. "mods=example"]
      root   folder to serve (default: the repo root). Point it at a git worktree or an export of any commit.
    Prints one PASS or FAIL line per check, then a total. Exit code 1 if anything failed.
-   Set ONLY=<word> to run just the sections whose name contains it (free play, extension API, storm controls, example module, river scale, story opening, single file, missing module).
+   Set ONLY=<word> to run just the sections whose name contains it (free play, extension API,
+     storm controls, creek bed, example module, river scale, story opening, single file, missing module). The whole run takes many minutes in
+     software graphics; one section takes one or two.
    Screenshots go to /tmp/creek-work/smoke/. Uses tools/testlib.js (level 3, short storms, never level 0/1).
    Checks that rely on the extension API (events, series...) are skipped with a note when the API is not there. */
 'use strict';
@@ -340,7 +342,7 @@ async function apiChecks() {
       const d = sim.sampleLine(600, 600, 600, 600, 1); o.one = d.h.length === 1 && isFinite(d.h[0]);
       return o;
     });
-    check('sim.sampleLine returns n samples with dist, h, bed, cover, growth, depth, som, soil, inside', /bed,cover,depth,dist,growth,h,inside,soil,som/.test(sl.keys) && sl.len === 11 && sl.dist[0] === 0 && sl.dist[1] === 1500 && sl.finite && sl.inside && sl.cap === 512 && sl.one, sl);
+    check('sim.sampleLine returns n samples with dist, h, bed, cover, growth, depth, som, soil, inside, gravel, mud, speed', 'dist h bed cover growth depth som soil inside gravel mud speed'.split(' ').every((k) => sl.keys.split(',').indexOf(k) >= 0) && sl.len === 11 && sl.dist[0] === 0 && sl.dist[1] === 1500 && sl.finite && sl.inside && sl.cap === 512 && sl.one, sl);
     check('sim.sampleLine agrees with sim.probe on heights, cover and soil; points off the map are flagged', sl.worst < 1.5 && sl.cov >= 10 && sl.soil >= 10 && sl.out === '00001111', sl);
     const rs = await t.eval(() => {
       const sim = game.sim, T0 = sim.readTerrain(), M0 = sim.readMoisture(), o = {}; let heard = 0, v0 = game.terrainVersion; game.on('terrain', () => { heard++; });
@@ -407,6 +409,60 @@ async function stormControls() {
   } finally { await t.close(); }
 }
 
+/** Gravel, fresh mud and the banks on the ranch: the world starts with gravel in the creek, the Look tool, the slice, the "Creek bed" view and
+    the storm report tell about it, and a save keeps it (an old save without it still loads). */
+async function creekBed() {
+  const t = await T.open({ root, query: 'level=3&quick=1&free=1' + extra, viewport: { width: 640, height: 480 }, dir: DIR });
+  try {
+    if (!(await t.eval(() => typeof game.sim.readLoose === 'function' && !!game.world.gravel))) { note('this build has no gravel in the creek: skipped'); return; }
+    // ---- what the ranch starts with
+    const g0 = await t.eval(() => {
+      const s = game.sim, L = s.readLoose(), T = s.readTerrain(), M = s.readMoisture(), a = s.dx * s.dx, main = game.fields.findIndex((f) => f.kind === 'corridor') + 1, o = { creek: 0, gully: 0, field: 0, mud: 0, over: 0, bad: 0, max: 0 };
+      for (let i = 0; i < L.length; i += 4) {
+        const f = Math.round(M[i + 3]), v = L[i]; if (!isFinite(v) || !isFinite(L[i + 1])) o.bad++; if (v > T[i] - T[i + 1] + 1e-3) o.over++;
+        o.max = Math.max(o.max, v); o.mud += L[i + 1] * a; if (f === main) o.creek += v * a; else if (f > main) o.gully += v * a; else o.field += v * a;
+      }
+      return o;
+    });
+    check('the ranch starts with gravel in Plum Creek, a little in the gullies, none on the fields, and never more than there is ground', g0.creek > 3000 && g0.gully > 50 && g0.gully < g0.creek / 5 && g0.field < 1 && g0.mud === 0 && g0.over === 0 && g0.bad === 0 && g0.max < 1.2, g0);
+    // ---- words and the view, before a storm
+    const w = await t.eval(() => {
+      const s = game.sim, L = s.readLoose(); let k = 0; for (let i = 0; i < L.length; i += 4) if (L[i] > L[k]) k = i;       // the thickest bar
+      const c = k / 4, x = (c % s.nx + 0.5) * s.dx, y = (Math.floor(c / s.nx) + 0.5) * s.dx, p = s.probe(x, y); window.__bar = { x, y };
+      const a = s.sampleLine(x - 30, y, x + 30, y, 61);
+      return { gravel: p.gravel, lines: Creek.ui.groundLines(p), rock: Creek.ui.groundLines(Object.assign({}, p, { gravel: 0, freshMud: 0, h: p.bed })), mud: Creek.ui.groundLines(Object.assign({}, p, { freshMud: 0.076, h: p.h + 0.076 })), line: Math.max.apply(null, Array.from(a.gravel)) };
+    });
+    check('the Look tool says gravel bar, bare limestone and fresh mud in plain words', w.gravel > 0.3 && /^Gravel bar, .+ deep$/.test(w.lines[0]) && w.rock[0] === 'Bare limestone' && w.mud[0] === 'Fresh mud, 3 inches deep' && w.line > 0.2, w);
+    const ln = await t.eval(() => { game.setLens('bed'); const o = { lens: game.lens, legend: document.getElementById('legend') ? document.getElementById('legend').textContent : '' }; game.focusOn(window.__bar.x, window.__bar.y, 5); return o; });
+    await t.frames(3); await t.shot('09-creek-bed-view');
+    check('the "Creek bed" view draws and explains its colours', ln.lens === 5 && /gravel/.test(ln.legend) && /mud/.test(ln.legend) && t.errors.length === 0, ln);
+    await t.eval(() => { game.setLens('map'); });
+    // ---- a storm works on it, and the report says so
+    let ok = true; try { await t.quickStorm(10, { timeout: 400000 }); } catch (e) { ok = String(e.message || e); }
+    const st = await t.eval(() => { Creek.ui.report(game.lastStorm); return { creek: game.lastStorm.creek, text: [...document.querySelectorAll('.rrow')].map((r) => r.textContent).join(' | ') }; });
+    check('a storm moves gravel and mud, and the report says how much', ok === true && st.creek && st.creek.gravelDropped > 10 && st.creek.gravelTaken > 10 && st.creek.mudDropped > 100 && st.creek.bankLost >= st.creek.mainBankLost && /Gravel dropped.*truckload.*Mud dropped.*truckload/.test(st.text) && /Bank washed away/.test(st.text), { ok, st });
+    // ---- saves
+    if (await t.eval(() => !!(Creek.save && Creek.save.save))) {
+      const sv = await t.eval(async () => {
+        const s = game.sim, L0 = s.readLoose(), o = {}; o.saved = (await Creek.save.save('slot3', { silent: true })).ok;
+        const db = await new Promise((r) => { const q = indexedDB.open('creek-care', 1); q.onsuccess = () => r(q.result); });
+        const d = await new Promise((r) => { const q = db.transaction(['data']).objectStore('data').get('slot3'); q.onsuccess = () => r(q.result); });
+        o.share = d.L.byteLength / (d.T.byteLength + d.M.byteLength);
+        s.applyTool(0, window.__bar.x, window.__bar.y, 14, 1, 0, 0); game.terrainChanged();                       // dig the bar away, then load
+        o.dug = s.probe(window.__bar.x, window.__bar.y).gravel; o.loaded = (await Creek.save.load('slot3', { silent: true })).ok;
+        const L1 = s.readLoose(); o.worst = 0; for (let i = 0; i < L0.length; i += 4) o.worst = Math.max(o.worst, Math.abs(L0[i] - L1[i]), Math.abs(L0[i + 1] - L1[i + 1]));
+        delete d.L; await new Promise((r) => { const tx = db.transaction(['data'], 'readwrite'); tx.objectStore('data').put(d, 'slot3'); tx.oncomplete = r; });      // now make it an old save
+        o.oldLoaded = (await Creek.save.load('slot3', { silent: true })).ok; const L2 = s.readLoose(), T = s.readTerrain(); o.oldGravel = 0; o.over = 0;
+        for (let i = 0; i < L2.length; i += 4) { o.oldGravel += L2[i] * s.dx * s.dx; if (L2[i] + L2[i + 1] > T[i] - T[i + 1] + 2e-3) o.over++; }
+        await Creek.save.remove?.('slot3'); return o;
+      });
+      check('a save keeps the gravel and mud (to 3 mm) and stays small', sv.saved && sv.loaded && sv.worst <= 0.003 && sv.share < 0.25, sv);
+      check('an old save without the gravel layer still loads, with the gravel the ranch starts with', sv.oldLoaded && sv.oldGravel > 1000 && sv.over === 0, sv);
+    }
+    check('no errors in the creek bed checks', t.errors.length === 0, clean(t));
+  } finally { await t.close(); }
+}
+
 /** Proves each hook of the example module (src/mod-example.js) works. Runs only when it is loaded:  node tools/smoke.js . mods=example */
 async function exampleChecks() {
   if (!/example/.test(extra)) return;
@@ -428,7 +484,7 @@ async function exampleChecks() {
 
     // lens
     const l = await ex(() => { game.setLens('example'); const a = Creek.example.counts.lensOn; game.setLens('map'); return { on: a, off: Creek.example.counts.lensOff, ids: game.lenses.map((x) => x.id).join(), lens: game.lens }; });
-    check('example: its lens joins the view button and runs activate / deactivate', l.on === 1 && l.off === 1 && /map,soil,moved,flood,storm,example/.test(l.ids) && l.lens === 0, l);
+    check('example: its lens joins the view button and runs activate / deactivate', l.on === 1 && l.off === 1 && /map,soil,moved,flood,storm,bed,example/.test(l.ids) && l.lens === 0, l);
 
     // custom tool: a drag measures a profile with sim.sampleLine, a tap counts (saved state)
     await ex(() => { const s = game.world.meta.streams[0], p = s.pts[Math.floor(s.pts.length * 0.45)]; game.setTool('exprofile'); game.focusOn(p[0], p[1], 2); Creek.ui.closeCard(); window.__c = { x: p[0], y: p[1] }; });
@@ -568,8 +624,9 @@ async function singleFile() {
     pg.on('pageerror', (e) => errs.push(String(e)));
     await pg.goto('file://' + out + '?level=3&quick=1&free=1&tour=0', { waitUntil: 'load' });
     await pg.waitForFunction(() => window.game && window.game.ready, null, { timeout: 180000, polling: 200 });
-    const r = await pg.evaluate(() => { const sb = document.getElementById('stormbar').getBoundingClientRect(); return { mode: document.compatMode, charset: document.characterSet, width: innerWidth, storm: [Math.round(sb.width), Math.round(sb.height)] }; });
+    const r = await pg.evaluate(() => { const sb = document.getElementById('stormbar').getBoundingClientRect(); return { mode: document.compatMode, charset: document.characterSet, width: innerWidth, storm: [Math.round(sb.width), Math.round(sb.height)], gravel: !!game.world.gravel && game.world.gravel.some((v) => v > 0.2) }; });
     check('single file opened from disk on a phone: standards mode, UTF-8, phone width, storm box shows', r.mode === 'CSS1Compat' && r.charset === 'UTF-8' && r.width === 390 && r.storm[0] > 60 && r.storm[1] > 20 && r.storm[1] < 300 && !errs.length, { r, errs });
+    check('single file: its own copy of the land builder brings the gravel along', r.gravel, r.gravel);
   } finally { await b.close(); fs.rmSync(path.dirname(out), { recursive: true, force: true }); }
 }
 
@@ -585,7 +642,7 @@ async function missingModule() {
 (async () => {
   console.log('Smoke test: ' + root + (extra ? '  (query +' + extra + ')' : ''));
   const only = process.env.ONLY ? process.env.ONLY.toLowerCase() : '';      // ONLY=api runs just the sections whose name contains "api"
-  for (const [name, fn] of [['free play', freePlay], ['extension API', apiChecks], ['storm controls', stormControls], ['example module', exampleChecks], ['river scale', riverScale], ['story opening', storyOpening], ['single file', singleFile], ['missing module', missingModule]]) {
+  for (const [name, fn] of [['free play', freePlay], ['extension API', apiChecks], ['storm controls', stormControls], ['creek bed', creekBed], ['example module', exampleChecks], ['river scale', riverScale], ['story opening', storyOpening], ['single file', singleFile], ['missing module', missingModule]]) {
     if (only && name.toLowerCase().indexOf(only) < 0) continue;
     try { await fn(); } catch (e) { check(name + ' ran to the end', false, String(e && e.stack || e).split('\n').slice(0, 4).join(' | ')); }
   }

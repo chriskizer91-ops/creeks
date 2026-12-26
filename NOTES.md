@@ -46,7 +46,9 @@ topsoil over paler subsoil over the pale limy layer on the rock. The **🟠 Stor
 - `src/config.js`  every tunable number: soils, covers, land uses, money, storms, engine strengths, the modules to load
 - `src/world.js`   the land as plain numbers (no drawing, no GPU). A 3D view can read the same arrays.
 - `src/worker.js`  lets several CPU cores build the terrain
-- `src/sim.js`     the water / erosion / soil engine on the GPU. Owns the data (and the undo snapshots).
+- `src/sim.js`     the water / erosion / soil engine on the GPU. Owns the data (and the undo snapshots). How the creek bed works: `docs/CREEK_BED.md`
+- `src/bench-world.js`, `src/bench-core.js`, `src/bench-view.js`, `src/mod-bench.js`  the **stream table**: one short reach of creek, a year in a few
+  seconds, on its own canvas with its own copy of the engine (see `docs/STREAM_TABLE.md`)
 - `src/shade.js`, `src/render.js`  the map drawing (shade.js is shared with the 3D view). Only reads the data.
 - `src/river-core.js`, `src/river-calib.js`, `src/mod-river.js`  **River scale**: the whole valley, decades at a time (see `docs/RIVER_SCALE.md`)
 - `src/game.js`    camera, touch, tools, fields, money, storms, measurements, hints
@@ -57,6 +59,8 @@ topsoil over paler subsoil over the pale limy layer on the rock. The **🟠 Stor
   `example` is a reference module that is not loaded by default (`?addmods=example`).
 - `tools/bundle.py` packs everything into one html file (`--embed`: pictures too, so it opens straight from disk on a computer or a phone)
 - `tools/smoke.js`, `tools/testlib.js`  the browser smoke test (headless Chromium, software GL); `tools/layout.js` the screen-size check
+- `tools/creek-test.js` checks that the creek bed behaves like a creek (bars inside, retreat outside, steps climbing upstream, roots, braids);
+  `tools/flume.js` runs one reach, prints numbers and saves pictures
 - `tools/river-test.js`, `tools/river-calibrate.js`, `tools/river-selftest.js`  run the river model in Node (see `docs/RIVER_SCALE.md`)
 - `assets/pictures/`, `assets/extras/`  the painted pictures
 
@@ -69,7 +73,7 @@ Each slot falls back to a picture from the first set until a ranch painting exis
 ## To check / tune
 - Rain depths in `config.js` (`storms`, 30-minute core) are approximate DFW values typed from memory. NOAA's server was not
   reachable. Check them against NOAA Atlas 14 vol. 11 for your spot and edit.
-- Erosion strength (`sim.Kc`, `sim.morph`, `slumpRate`), money numbers and crop yields are first guesses.
+- Erosion strength (`sim.Kc`, `sim.morph`, `slumpRate`, and `bed.bankK`, `bed.bankTau`, `bed.bankBend`), money numbers and crop yields are first guesses.
 - River scale: after changing the river model's physics or valley, re-run `node tools/river-calibrate.js 600` and commit `src/river-calib.js`; `node tools/river-selftest.js` checks the behaviour.
 - The map shader is about 1.7 times the work of the first version (measured in software GL). Frames with water on the land cost about
   1.2 to 1.4 times that since the water learned to flow (flood front, foam lines, rain rings, drift); frames with no water use a build of

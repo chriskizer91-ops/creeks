@@ -32,36 +32,40 @@
   const C = Creek.CONFIG, S = C.sim, B = C.bed;
   const MMHR = 2.7778e-7;
 
-  const f = (a) => 'float[' + a.length + '](' + a.map(v => Number(v).toFixed(7)).join(',') + ')';
+  /** A small table as a shader function, NAME(i): halves the list until one number is left. Shader arrays read with a changing index are
+      avoided on purpose: some phone chips are thought to get them wrong (see low-water/README.md). An index past the end gives the last number. */
+  const tab = (name, a) => { const pick = (lo, hi) => { if (hi - lo === 1) return Number(a[lo]).toFixed(7); const mid = (lo + hi) >> 1; return '(i<' + mid + '?' + pick(lo, mid) + ':' + pick(mid, hi) + ')'; }; return 'float ' + name + '(int i){ return ' + pick(0, a.length) + '; }'; };
   const CONSTS = `
 const float G = ${S.gravity.toFixed(3)}, FRMAX = ${B.froudeMax.toFixed(3)};
-const float INFIL[11] = ${f(C.cover.infil)};
-const float MAN[11] = ${f(C.cover.manning)};
-const float ROOTD[11] = ${f(C.cover.rootDepth)};
-const float ROOTB[11] = ${f(C.cover.rootBonus)};
-const float SURF[11] = ${f(C.cover.surfHold)};
-const float RESID[11] = ${f(C.cover.residue)};
-const float FIXED[11] = ${f(C.cover.fixed)};
-const float I_WET[2] = ${f(C.soil.infilWet.map(v => v * MMHR))};
-const float I_DRY[2] = ${f(C.soil.infilDry.map(v => v * MMHR))};
-const float STORE[2] = ${f(C.soil.storage)};
-const float TAN_DRY[2] = ${f(C.soil.tanDry)};
-const float TAN_WET[2] = ${f(C.soil.tanWet)};
-const float ERODE[2] = ${f(C.soil.erodible)};
-const float CRIT[2] = ${f(C.soil.critSpeed)};
+${tab('INFIL', C.cover.infil)}
+${tab('MAN', C.cover.manning)}
+${tab('ROOTD', C.cover.rootDepth)}
+${tab('ROOTB', C.cover.rootBonus)}
+${tab('SURF', C.cover.surfHold)}
+${tab('RESID', C.cover.residue)}
+${tab('FIXED', C.cover.fixed)}
+${tab('I_WET', C.soil.infilWet.map(v => v * MMHR))}
+${tab('I_DRY', C.soil.infilDry.map(v => v * MMHR))}
+${tab('STORE', C.soil.storage)}
+${tab('TAN_DRY', C.soil.tanDry)}
+${tab('TAN_WET', C.soil.tanWet)}
+${tab('ERODE', C.soil.erodible)}
+${tab('CRIT', C.soil.critSpeed)}
 const float SOM_INFIL = ${C.som.infil.toFixed(3)}, SOM_ERODE = ${C.som.erode.toFixed(3)}, SOM_STABLE = ${C.som.stable.toFixed(3)};
-const float BURY[11] = ${f(C.cover.bury)};
+${tab('BURY', C.cover.bury)}
 const float KSH = ${(S.Ksh * S.morph).toFixed(5)};
-const float KC = ${(S.Kc * S.morph).toFixed(6)}, KS = ${S.Ks.toFixed(5)}, KD = ${S.Kd.toFixed(5)};
+const float KC = ${(S.Kc * S.morph).toFixed(6)}, KS = ${S.Ks.toFixed(5)}, KD = ${S.Kd.toFixed(5)}, FALL = ${S.fall.toFixed(5)};
+ivec2 side4(int k){ return k<2 ? (k<1 ? ivec2(-1,0) : ivec2(1,0)) : (k<3 ? ivec2(0,-1) : ivec2(0,1)); }      // left, right, up, down
 bool isVeg(int c){ return c==1||c==2||c==3||c==6||c==7||c==9; }
 const float ARMOUR = ${B.armour.toFixed(3)}, ROLL = ${B.roll.toFixed(3)};
 const float GRAIN = ${B.grain.toFixed(4)}, NGRAIN2 = ${(B.nGrain * B.nGrain).toFixed(7)}, SHIELDS = ${B.shields.toFixed(4)};
-const float GSHARE[2] = ${f(B.gravelShare)}, BANKTAU[2] = ${f(B.bankTau)};
+${tab('GSHARE', B.gravelShare)}
+${tab('BANKTAU', B.bankTau)}
 uniform float u_fac;                    // how many times faster than real the land changes (1 on the ranch, more on the bench)
 // plants torn out where the ground is cut from under them, smothered where they are buried
 void hurtPlants(inout vec4 t, float dz){
   int c = int(t.b+.5); if (!isVeg(c)) return;
-  t.a -= dz < 0. ? -dz/(0.15+0.35*ROOTD[c]) : max(dz-0.0005,0.)/BURY[c];
+  t.a -= dz < 0. ? -dz/(0.15+0.35*ROOTD(c)) : max(dz-0.0005,0.)/BURY(c);
   if (t.a < 0.03){ t.a = 0.; if (dz != 0.) t.b = 0.; }
 }
 `;
@@ -75,28 +79,27 @@ void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec
   const FS = {};
   FS.flux = HEAD + `
 uniform sampler2D u_T, u_W, u_F; uniform float u_outSlope; out vec4 o;
+/** Flow out of this cell (ground and cover t, water w, roughness n0, water level H) through side k, which carried f last time. m3/s */
+float through(ivec2 p, int k, vec4 t, float depth, float n0, float H, float f){
+  ivec2 q = p + side4(k); float hn, Hn, nn;
+  if (q.x>=0 && q.y>=0 && q.x<u_n.x && q.y<u_n.y){
+    vec4 tn = texelFetch(u_T,q,0); vec4 wn = texelFetch(u_W,q,0);
+    hn = tn.r; Hn = hn + wn.r; nn = MAN(int(tn.b+.5));
+  } else if (k==3){ hn = t.r - u_outSlope*u_dx; Hn = hn + depth; nn = n0; }   // open edge at the bottom: the creek carries on downhill at its own slope
+  else return 0.;                                      // other edges are walls
+  float dEff = max(max(H,Hn) - max(t.r,hn), 0.);
+  float fp = f + u_dt*G*dEff*(H-Hn);
+  if (dEff < 1e-5 || fp <= 0.) return 0.;
+  float nm = 0.5*(n0+nn);
+  fp /= 1. + u_dt*G*nm*nm*fp/(u_dx*pow(max(dEff,1e-3),2.3333));
+  return min(fp, FRMAX*dEff*u_dx*sqrt(G*dEff));        // rough creeks shed speed in jumps and rollers: hold them under this Froude number
+}
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec4 t = texelFetch(u_T,p,0), w = texelFetch(u_W,p,0), f0 = texelFetch(u_F,p,0);
-  float H = t.r + w.r, n0 = MAN[int(t.b+.5)];
-  ivec2 off[4] = ivec2[4](ivec2(-1,0), ivec2(1,0), ivec2(0,-1), ivec2(0,1));
-  vec4 fl = vec4(0.); float sum = 0.;
-  for (int k=0;k<4;k++){
-    ivec2 q = p + off[k]; float hn, Hn, nn;
-    if (q.x>=0 && q.y>=0 && q.x<u_n.x && q.y<u_n.y){
-      vec4 tn = texelFetch(u_T,q,0); vec4 wn = texelFetch(u_W,q,0);
-      hn = tn.r; Hn = hn + wn.r; nn = MAN[int(tn.b+.5)];
-    } else if (k==3){ hn = t.r - u_outSlope*u_dx; Hn = hn + w.r; nn = n0; }   // open edge at the bottom: the creek carries on downhill at its own slope
-    else continue;                                       // other edges are walls
-    float dEff = max(max(H,Hn) - max(t.r,hn), 0.);
-    float fp = f0[k] + u_dt*G*dEff*(H-Hn);
-    if (dEff < 1e-5 || fp <= 0.) continue;
-    float nm = 0.5*(n0+nn);
-    fp /= 1. + u_dt*G*nm*nm*fp/(u_dx*pow(max(dEff,1e-3),2.3333));
-    fp = min(fp, FRMAX*dEff*u_dx*sqrt(G*dEff));        // rough creeks shed speed in jumps and rollers: hold them under this Froude number
-    fl[k] = fp; sum += fp;
-  }
-  float K = min(1., w.r*u_dx*u_dx/(sum*u_dt+1e-9));
+  float H = t.r + w.r, n0 = MAN(int(t.b+.5));
+  vec4 fl = vec4(through(p,0,t,w.r,n0,H,f0.x), through(p,1,t,w.r,n0,H,f0.y), through(p,2,t,w.r,n0,H,f0.z), through(p,3,t,w.r,n0,H,f0.w));
+  float sum = fl.x+fl.y+fl.z+fl.w, K = min(1., w.r*u_dx*u_dx/(sum*u_dt+1e-9));
   o = fl*K;
 }`;
 
@@ -127,10 +130,10 @@ void main(){
   // soaking in: wet clay sheds, dry clay cracks and drinks; organic matter and living cover help
   float soil = m.g, moist = m.r, som = m.b;
   float gm = isVeg(ci) ? (0.6 + 0.8*t.a) : 1.0;
-  float fcap = mix(mix(I_WET[0],I_WET[1],soil), mix(I_DRY[0],I_DRY[1],soil), pow(1.-moist,2.)) * INFIL[ci] * gm * (1. + SOM_INFIL*som);
+  float fcap = mix(mix(I_WET(0),I_WET(1),soil), mix(I_DRY(0),I_DRY(1),soil), pow(1.-moist,2.)) * INFIL(ci) * gm * (1. + SOM_INFIL*som);
   if (t.r - t.g < 0.02) fcap = 0.;                       // bare limestone sheds water
   float inf = min(max(d1,0.), fcap*u_dt);
-  d1 -= inf; moist = clamp(moist + inf/(mix(STORE[0],STORE[1],soil)*(1.+0.8*som)), 0., 1.);
+  d1 -= inf; moist = clamp(moist + inf/(mix(STORE(0),STORE(1),soil)*(1.+0.8*som)), 0., 1.);
   float dOut = max(d1,0.);
   oW = vec4(dOut, max(s1,0.), vel);
   oM = vec4(moist, m.gba);
@@ -175,7 +178,7 @@ layout(location=0) out vec4 oT; layout(location=1) out vec4 oW; layout(location=
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec4 t = texelFetch(u_T,p,0), w = texelFetch(u_W,p,0), m = texelFetch(u_M,p,0), g = texelFetch(u_G,p,0);
-  int ci = int(t.b+.5); bool fixd = FIXED[ci] > .5; bool dam = ci==8;
+  int ci = int(t.b+.5); bool fixd = FIXED(ci) > .5; bool dam = ci==8;
   oG = g;
   if (fixd && !dam){ oT = t; oW = vec4(w.r, 0., w.ba); return; }
   float d = w.r, Sd = w.g, h0 = t.r; int soil = int(m.g+.5);
@@ -185,23 +188,27 @@ void main(){
     float hL = texelFetch(u_T,clamp(p+ivec2(-1,0),ivec2(0),mx),0).r, hR = texelFetch(u_T,clamp(p+ivec2(1,0),ivec2(0),mx),0).r;
     float hU = texelFetch(u_T,clamp(p+ivec2(0,-1),ivec2(0),mx),0).r, hD = texelFetch(u_T,clamp(p+ivec2(0,1),ivec2(0),mx),0).r;
     float slope = length(vec2(hR-hL, hD-hU))/(2.*u_dx), sinA = slope/sqrt(1.+slope*slope);
-    float sp = length(texelFetch(u_H,p,0).rg);
-    float excess = max(sp - CRIT[soil], 0.);
-    float hb = max(t.r - texelFetch(u_B,p,0).r, 0.12), gr = max(t.a, RESID[ci]);
-    float protect = SURF[ci]*gr*clamp(ROOTD[ci]*max(t.a,0.3*RESID[ci]*3.)/hb, 0., 1.);
+    vec4 flow = texelFetch(u_H,p,0); float sp = length(flow.rg);
+    // mud trades places with the bed as fast as it sinks: in deep water that takes longer, so it travels
+    float trade = FALL/max(flow.a, d);
+    float excess = max(sp - CRIT(soil), 0.);
+    float hb = max(t.r - texelFetch(u_B,p,0).r, 0.12), gr = max(t.a, RESID(ci));
+    float protect = SURF(ci)*gr*clamp(ROOTD(ci)*max(t.a,0.3*RESID(ci)*3.)/hb, 0., 1.);
     float bare = 1. - smoothstep(0., ARMOUR, g.r);                                // a skin of gravel shields the soil under it
-    float soft = 1.3*(1.-protect), eroder = u_soft*ERODE[soil]*(1.-protect)*(1.-SOM_ERODE*m.b)*bare;
+    float soft = 1.3*(1.-protect), eroder = u_soft*ERODE(soil)*(1.-protect)*(1.-SOM_ERODE*m.b)*bare;
     // sheet and rill wash on slopes: too fine for the grid to see, so it is added as a slope-driven term
-    float capSheet = min(KSH*slope*d*eroder, 0.04*d);
+    // (only in a thin sheet. Under deeper water the steepness of the ground says nothing about the current: without this limit still water ate the
+    // sides of every small ridge and dropped the soil on its crest, and flooded land broke up into a checkerboard)
+    float capSheet = min(KSH*slope*d*eroder, 0.04*d)*(1.-smoothstep(0.08, 0.24, d));
     float cap = min(KC*excess*excess*(0.4+4.*min(sinA,0.15)), 0.25) * d + capSheet;
     if (Sd < cap && !dam){
-      float want = min(KS*u_dt,1.)*(cap-Sd);
+      float want = min(min(KS,trade)*u_dt,1.)*(cap-Sd);
       float dm = min(want*soft, g.g/u_fac);                                       // fresh mud goes first...
       float ds = min(max(want - dm/max(soft,1e-3), 0.)*eroder, max(t.r-t.g-g.r-g.g,0.)/u_fac);   // ...then the soil, which leaves its stones behind
-      float stones = GSHARE[soil]*ds;
+      float stones = GSHARE(soil)*ds;
       t.r -= (dm + ds - stones)*u_fac; Sd += dm + ds - stones; g.g -= dm*u_fac; g.r += stones*u_fac;
     } else if (Sd > cap){
-      float dS = min(KD*u_dt,1.)*(Sd-cap); t.r += dS*u_fac; g.g += dS*u_fac; Sd -= dS;
+      float dS = min(min(KD,trade)*u_dt,1.)*(Sd-cap); t.r += dS*u_fac; g.g += dS*u_fac; Sd -= dS;
     }
   }
   hurtPlants(t, t.r-h0);
@@ -216,9 +223,9 @@ uniform float u_rate, u_gravel, u_bend, u_bankK, u_bankBend, u_feed; uniform vec
 layout(location=0) out vec4 oT; layout(location=1) out vec4 oW; layout(location=2) out vec4 oG;
 float tanPhi(vec4 t, vec4 m, vec4 g, float hmin){
   float wet = pow(m.r, 0.7);
-  float base = mix(mix(TAN_DRY[0],TAN_DRY[1],m.g), mix(TAN_WET[0],TAN_WET[1],m.g), wet) + SOM_STABLE*m.b;
+  float base = mix(mix(TAN_DRY(0),TAN_DRY(1),m.g), mix(TAN_WET(0),TAN_WET(1),m.g), wet) + SOM_STABLE*m.b;
   int ci = int(t.b+.5); float hb = max(t.r-hmin, 0.12), a = t.a;
-  base += ROOTB[ci]*a*clamp(ROOTD[ci]*a/hb, 0., 1.);
+  base += ROOTB(ci)*a*clamp(ROOTD(ci)*a/hb, 0., 1.);
   return mix(base, 0.62, clamp((g.r+g.g)*2.-0.3, 0., 1.));                        // loose gravel and mud rest at about 32 degrees
 }
 // slump: ground falling from cell a to its lower neighbour b, as (all, mud in it, gravel in it)
@@ -247,11 +254,11 @@ vec3 eats(vec4 ta, vec4 tb, vec4 mb, vec4 gb, vec4 ha, vec2 e){
   float tau = 9810.*NGRAIN2*sp*sp/pow(ha.a,0.3333), side = dot(vec2(-ha.g,ha.r)/sp, e);
   tau *= clamp(1. - u_bankBend*ha.b*side, 0.2, 3.);                               // hardest on the outside of the bend
   int c = int(tb.b+.5), so = int(mb.g+.5);
-  float hold = clamp(ROOTB[c]/0.9,0.,1.)*tb.a*clamp(ROOTD[c]*tb.a/face,0.,1.);
-  float tc = BANKTAU[so]*(1.+4.*hold), ex = min(max(tau-tc,0.)/tc, 12.);
+  float hold = clamp(ROOTB(c)/0.9,0.,1.)*tb.a*clamp(ROOTD(c)*tb.a/face,0.,1.);
+  float tc = BANKTAU(so)*(1.+4.*hold), ex = min(max(tau-tc,0.)/tc, 12.);
   float soil = clamp(1.-gb.r/face, 0., 1.);                                       // a face of loose gravel is moved by "rolls" instead
   soil *= smoothstep(0.25, 0.7, face/ha.a);                                       // a bump on the bed is not a bank: it must stand tall against the water
-  float v = u_bankK*ERODE[so]*ex*(1.-0.9*hold)*soil*u_fac*u_dt*min(face,ha.a)/u_dx;
+  float v = u_bankK*ERODE(so)*ex*(1.-0.9*hold)*soil*u_fac*u_dt*min(face,ha.a)/u_dx;
   v = min(v, 0.2*min(face, max(tb.r-tb.g,0.)));
   float mud = min(v, 0.25*gb.g); return vec3(v, mud, min(v-mud, 0.25*gb.r));
 }
@@ -259,22 +266,21 @@ void main(){
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec4 t = texelFetch(u_T,p,0), w = texelFetch(u_W,p,0), g = texelFetch(u_G,p,0);
   oT = t; oW = w; oG = g;
-  if (FIXED[int(t.b+.5)] > .5) return;
+  if (FIXED(int(t.b+.5)) > .5) return;
   vec4 m = texelFetch(u_M,p,0), h = texelFetch(u_H,p,0); float hm = texelFetch(u_B,p,0).r;
-  ivec2 off[4] = ivec2[4](ivec2(-1,0), ivec2(1,0), ivec2(0,-1), ivec2(0,1));
   float dz = 0., mud = 0., gra = 0., sus = 0.;
   for (int k=0;k<4;k++){
-    ivec2 q = p+off[k]; vec2 e = vec2(off[k]);
+    ivec2 q = p+side4(k); vec2 e = vec2(side4(k));
     if (q.y >= u_n.y){ float f = max(rolls(t,t,g,g,h,h,e),0.); dz -= f; gra -= f; continue; }    // gravel leaves with the creek
     if (q.x<0||q.y<0||q.x>=u_n.x) continue;
-    vec4 tn = texelFetch(u_T,q,0); if (FIXED[int(tn.b+.5)] > .5) continue;
+    vec4 tn = texelFetch(u_T,q,0); if (FIXED(int(tn.b+.5)) > .5) continue;
     vec4 mn = texelFetch(u_M,q,0), gn = texelFetch(u_G,q,0), hn = texelFetch(u_H,q,0); float bn = texelFetch(u_B,q,0).r;
     vec3 a = slump(t,tn,m,g,hm), b = slump(tn,t,mn,gn,bn);
     dz += b.x-a.x; mud += b.y-a.y; gra += b.z-a.z;
     float f = rolls(t,tn,g,gn,h,hn,e); dz -= f; gra -= f;
     vec3 l = eats(tn,t,m,g,hn,-e); dz -= l.x; mud -= l.y; gra -= l.z;              // this cell is the bank...
     l = eats(t,tn,mn,gn,h,e);                                                     // ...or the water at its foot: stones stay, mud washes away
-    float st = l.z + GSHARE[int(mn.g+.5)]*(l.x-l.y-l.z); dz += st; gra += st; sus += l.x-st;
+    float st = l.z + GSHARE(int(mn.g+.5))*(l.x-l.y-l.z); dz += st; gra += st; sus += l.x-st;
   }
   t.r += dz; g.r = max(g.r+gra,0.); g.g = max(g.g+mud,0.);
   vec2 c = vec2(p)+.5;
@@ -304,7 +310,7 @@ void main(){
   vec2 pos = (vec2(p)+0.5)*u_dx; float r = length(pos-u_center);
   int ci = int(t.b+.5); bool soil = t.r-t.g > 0.03;
   float reach = (u_tool==7) ? u_radius*2.2 : u_radius;
-  if (r > reach || FIXED[ci] > .5){ o = t; return; }
+  if (r > reach || FIXED(ci) > .5){ o = t; return; }
   float fall = 1.-smoothstep(0., u_radius, r);
   if (u_tool==0){ float nh = max(t.r - u_amount*fall, t.g); if (nh < t.r-1e-5){ t.r = nh; t.b = 0.; t.a = 0.; } }
   else if (u_tool==1){ t.r += u_amount*fall; if (u_amount*fall>1e-5){ t.b = 0.; t.a = 0.; } }
@@ -333,7 +339,7 @@ uniform sampler2D u_T, u_M, u_B; uniform int u_field; uniform float u_cover, u_g
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy); vec4 t = texelFetch(u_T,p,0), m = texelFetch(u_M,p,0);
   int ci = int(t.b+.5);
-  if (int(m.a+.5)==u_field && FIXED[ci]<.5 && (t.r - texelFetch(u_B,p,0).r) < 1.0){
+  if (int(m.a+.5)==u_field && FIXED(ci)<.5 && (t.r - texelFetch(u_B,p,0).r) < 1.0){
     if (ci != int(u_cover+.5)) t.a = u_growth;
     t.b = u_cover;
   }
@@ -366,7 +372,7 @@ void main(){
 uniform sampler2D u_T, u_W, u_G; layout(location=0) out vec4 oT; layout(location=1) out vec4 oW; layout(location=2) out vec4 oG;
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy); vec4 t = texelFetch(u_T,p,0), w = texelFetch(u_W,p,0), g = texelFetch(u_G,p,0);
-  if (FIXED[int(t.b+.5)] < .5){ t.r += w.g*u_fac; g.g += w.g*u_fac; }       // mud settles where the water was
+  if (FIXED(int(t.b+.5)) < .5){ t.r += w.g*u_fac; g.g += w.g*u_fac; }       // mud settles where the water was
   oT = t; oW = vec4(0.); oG = g;
 }`;
 
@@ -383,12 +389,13 @@ void main(){
 
   // Seeds land on bare, damp, quiet ground: willow low by the water, grass higher up. u_seed changes every time.
   FS.sprout = HEAD + `
-uniform sampler2D u_T, u_W, u_B, u_G; uniform float u_seed, u_chance, u_grow, u_low; out vec4 o;
-float hash(vec2 q){ q = fract(q*vec2(0.1031,0.1030)); q += dot(q, q.yx+33.33); return fract((q.x+q.y)*q.x*q.y*7.13); }
+uniform sampler2D u_T, u_W, u_B, u_G; uniform int u_seed; uniform float u_chance, u_grow, u_low; out vec4 o;
+/** Fair dice, 0..1, for one cell and one year. Whole numbers only: the usual fract() trick runs out of digits and rolls exactly 0 too often. */
+float dice(ivec2 p, int year){ uint h = uint(p.x)*374761393u + uint(p.y)*668265263u + uint(year)*2246822519u; h = (h^(h>>13))*1274126177u; h = (h^(h>>15))*2246822519u; return float((h^(h>>16))&0xffffffu)/16777216.; }
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy); vec4 t = texelFetch(u_T,p,0), w = texelFetch(u_W,p,0); int c = int(t.b+.5);
   if (isVeg(c)){ t.a = min(1., t.a + u_grow*(c==3 ? 0.35 : c==6 ? 1.0 : 1.3)*(w.r > 0.25 ? 0. : 1.)); }
-  else if (c==0 && w.r < 0.04 && t.r-t.g > 0.05 && hash(vec2(p)+u_seed*vec2(17.3,41.7)) < u_chance){
+  else if (c==0 && w.r < 0.04 && t.r-t.g > 0.05 && dice(p, u_seed) < u_chance){
     float up = t.r - texelFetch(u_B,p,0).r; t.b = up < u_low ? 6. : 2.; t.a = 0.12;
   }
   o = t;
@@ -429,7 +436,7 @@ layout(location=0) out vec4 oT; layout(location=1) out vec4 oG;
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy); vec4 t = texelFetch(u_T,p,0), g = texelFetch(u_G,p,0);
   float add = u_amount*(1.-smoothstep(0., u_radius, length((vec2(p)+0.5)*u_dx-u_center)));
-  if (add > 1e-5 && FIXED[int(t.b+.5)] < .5){ t.r += add; g.r += add; hurtPlants(t, add); }
+  if (add > 1e-5 && FIXED(int(t.b+.5)) < .5){ t.r += add; g.r += add; hurtPlants(t, add); }
   oT = t; oG = g;
 }`;
 
@@ -458,7 +465,7 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o = vec4(texelFetch(u_S,p,0).r + 
       G: [mk(this._gravelData(world)), mk(null)], H: [this._half(), this._half()]
     };
     this.i = { T: 0, W: 0, F: 0, M: 0, C: 0, G: 0, H: 0 };
-    this.initialGravel = world.gravel || null;
+    this.initialGravel = world.gravel || null; this.initialWater = world.water || null;      // water: depth standing on the land at the start, one number per cell (m), or nothing
     /** How this land behaves. fac: how many times faster than real the ground changes. soft: how easily
         the soil itself (not the loose mud and stones on it) washes out. gravel, bend, bankK, bankBend: see CONFIG.bed.
         feed: 1 = the creek brings as many stones in at the top as it can carry, 0 = none (a dam upstream); feedTo = how far
@@ -471,7 +478,7 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o = vec4(texelFetch(u_S,p,0).r + 
     this._undoInit();
     this.bankRadius = Math.max(1, Math.round(S.bankRadius / this.dx));
     for (const k of ['W', 'F', 'C', 'H']) this.tex[k].forEach(t => this._clear(t));
-    this.refreshBank(); this.markStorm();
+    this._pour(); this.refreshBank(); this.markStorm();
   }
   const P = Sim.prototype;
 
@@ -480,6 +487,12 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o = vec4(texelFetch(u_S,p,0).r + 
     const n = this.nx * this.ny, a = new Float32Array(n * 4);
     if (world.gravel) for (let i = 0; i < n; i++) a[i * 4] = world.gravel[i];
     return a;
+  };
+  /** The water the land starts with, if any. */
+  P._pour = function () {
+    const d = this.initialWater, gl = this.gl; if (!d) return;
+    const a = new Float32Array(this.nx * this.ny * 4); for (let i = 0; i < d.length; i++) a[i * 4] = d[i];
+    gl.bindTexture(gl.TEXTURE_2D, this.tex.W[0]); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.nx, this.ny, gl.RGBA, gl.FLOAT, a);
   };
   P._half = function () {
     const gl = this.gl, t = this._tex(null);
@@ -635,7 +648,7 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o = vec4(texelFetch(u_S,p,0).r + 
       with this `chance` per cell. low = how high above the creek bed willows come up (m). */
   P.sprout = function (chance, grow, low) {
     this._pass('sprout', { u_T: this._cur('T'), u_W: this._cur('W'), u_B: this.tex.B, u_G: this._cur('G') }, [this._nxt('T')], (s) => {
-      s.f('u_seed', (this._seed = ((this._seed || 0) + 1) % 997)); s.f('u_chance', chance); s.f('u_grow', grow); s.f('u_low', low == null ? 1.0 : low);
+      s.i('u_seed', (this._seed = ((this._seed || 0) + 1) % 1000003)); s.f('u_chance', chance); s.f('u_grow', grow); s.f('u_low', low == null ? 1.0 : low);
     });
     this._flip('T');
   };
@@ -719,7 +732,7 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o = vec4(texelFetch(u_S,p,0).r + 
     up(this.tex.T[0], this.initialT); this.i.T = 0; up(this.tex.M[0], this.initialM); this.i.M = 0;
     up(this.tex.G[0], this._gravelData({ gravel: this.initialGravel })); this.i.G = 0;
     for (const k of ['W', 'F', 'C', 'H']) this.tex[k].forEach(t => this._clear(t));
-    this.i.W = 0; this.i.F = 0; this.i.C = 0; this.i.H = 0; this.clearUndo(); this.refreshBank(); this.markStorm();
+    this.i.W = 0; this.i.F = 0; this.i.C = 0; this.i.H = 0; this._pour(); this.clearUndo(); this.refreshBank(); this.markStorm();
   };
 
   /** Put saved land back: T and M are Float32Arrays (or null to leave that one alone) of length nx*ny*4, laid out like
