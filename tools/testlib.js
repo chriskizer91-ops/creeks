@@ -50,7 +50,7 @@ const path = require('path');
 const http = require('http');
 
 const PW = '/opt/node22/lib/node_modules/playwright';
-const CHROME = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const CHROME = process.env.CHROME_PATH || '/opt/pw-browsers/chromium';
 const REPO = path.resolve(__dirname, '..');
 const DEFAULT_QUERY = 'level=3&quick=1&free=1';
 const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox',

@@ -27,6 +27,7 @@ Creek.CONFIG = {
     rootBonus:[0.0,  0.30, 0.90, 1.30, 0.0,  0.0,  1.10, 0.55, 0.0,  0.20, 0.0],  // extra bank steepness roots allow
     surfHold: [0.0,  0.80, 0.88, 0.60, 1.0,  1.0,  0.70, 0.85, 1.0,  0.45, 0.60], // how well the surface resists scour
     residue:  [0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.40, 0.0,  0.0,  0.0],  // protection left even when nothing is growing
+    bury:     [1.0,  0.35, 0.70, 4.0,  1.0,  1.0,  2.5,  0.40, 1.0,  0.30, 1.0],  // metres of mud or gravel that smother a full-grown plant
     fixed:    [0,    0,    0,    0,    1,    1,    0,    0,    1,    0,    0]       // can't be dug or washed
   },
 
@@ -54,11 +55,28 @@ Creek.CONFIG = {
     Ks: 0.45,               // pick-up rate (1/s)
     Kd: 1.2,                // drop-off rate (1/s)
     slumpRate: 0.15,        // how fast over-steep banks fall (1/s)
-    slumpEvery: 2,          // slump runs every N water steps
     bankEvery: 16,          // refresh bank-height map every N steps
     bankRadius: 12.0,       // m — how far to look for the creek bed below a bank
     dtPerCell: 0.12,        // time step starts at this × cell size (seconds)...
     dtMin: 0.06, dtMax: 0.16 // ...and shrinks toward dtMin when the flood is violent
+  },
+
+  // The creek bed: gravel, bends and banks (docs/CREEK_BED.md)
+  bed: {
+    every: 2,               // the ground is worked on every N water steps
+    grain: 0.040,           // m, the stones the creek rolls
+    nGrain: 0.030,          // roughness of the bed itself (without plants), for the push on the bed
+    shields: 0.047,         // stones start to roll above this Shields number
+    gravel: 2.5,            // x how fast gravel moves (goes with sim.morph)
+    bend: 7.0,              // how strongly a bend's spiral current sweeps gravel to the inside (Engelund's 7)
+    roll: 1.5,              // how readily gravel rolls down a side slope
+    armour: 0.12,           // m of gravel that fully shields the soil below
+    gravelShare: [0.08, 0.22], // share of clay / loam that is stones: they stay when the soil washes away
+    bankTau: [7.0, 3.5],    // Pa, push a bare clay / loam bank can take
+    bankK: 2.0e-5,          // m/s of bank retreat per unit of excess push
+    bankBend: 30.0,         // m, how much harder the current pushes on the outside of a bend (x bend in 1/m)
+    outSlope: 0.0045,       // fall of the creek just below the map
+    froudeMax: 1.4          // the water is held under this Froude number
   },
 
   // Levels of detail (cell size, metres). 1 m over 500 acres is about 2 million cells: laptops only.
