@@ -193,7 +193,7 @@
   const GOALS = {
     bends: { text: 'Let the creek wander: build 15,000 square feet of new land on the inside of its bends', unit: 'sq ft', want: 15000, get: (m) => m.given * FT * FT, up: true },
     ditch: { text: 'Heal the ditch within 25 years: banks of 5 feet or less, 5 years in a row', unit: 'ft', want: 5, get: (m) => m.bankHeight * FT, up: false, hold: 5, by: 25, lost: (m, r) => r.year > 24.9 },
-    step:  { text: 'Hold the line: keep the step from digging its way past the dashed line for 25 years', unit: 'years', want: 25, line: 210, get: (m, r) => (m.stepY != null && m.stepY < 210 ? 0 : Math.floor(r.year)), up: true, lost: (m) => m.stepY != null && m.stepY < 210 },     // line: metres from the top
+    step:  { text: 'Hold the line: keep the step from digging its way past the dashed line for 15 years', unit: 'years', want: 15, line: 210, get: (m, r) => (m.stepY != null && m.stepY < 210 ? 0 : Math.floor(r.year)), up: true, lost: (m) => m.stepY != null && m.stepY < 210 },     // line: metres from the top
     bare:  { text: 'Knit the braids: get the water into one channel (fewer than 1.4 streams on average) for 5 years', unit: 'streams', want: 1.4, get: (m) => m.threads, up: false, hold: 5 }
   };
   P.goal = function () {

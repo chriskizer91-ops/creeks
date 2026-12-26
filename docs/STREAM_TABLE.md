@@ -23,7 +23,8 @@ It is separate from the ranch: its own canvas, its own engine (the same code, `s
 | `bare` | gravel and no plants: the water splits into braids. Roots are what knit it into one channel | knit it together |
 
 Doing nothing wins only the first reach: that one is there to be watched. The ditch must be healed within 25 years (left alone it only gets deeper),
-the step is lost once it has dug its way past the dashed line, 100 m above where it starts. The bare gravel stays split into about two streams for as long as nobody works on it. Ground the player moves by hand is never counted as the creek's work (`run.byHand`), a flood plain dug
+the step is lost once it has dug its way past the dashed line, 100 m above where it starts. Left alone that takes about five years. A log step nobody looks after holds for more than twenty and then the creek cuts
+around its end, so the task asks for 15: well done wins clearly, and luck does not decide it. The bare gravel stays split into about two streams for as long as nobody works on it. Ground the player moves by hand is never counted as the creek's work (`run.byHand`), a flood plain dug
 lower counts as lower banks, and digging by hand above the drop is not the step climbing. Whether a task is lost is judged once a year, from what the creek did.
 The numbers live in `GOALS` in `src/bench-core.js`.
 
