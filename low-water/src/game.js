@@ -1,6 +1,8 @@
 import * as ye from "three";
 import "./audio.js";
 import { SHADOW as Zn, LIGHT as xn, Camera, stdMat, sunDir, lightUniforms } from "./light.js";
+import { initHeights, groundY, buildGround, updateGround } from "./ground.js";
+import { buildStones, updateStones } from "./stones.js";
 import { Vector3 as N, Scene as Sr, PerspectiveCamera as Ft, Color as Ee, BoxGeometry as La, BufferGeometry as Ze, Float32BufferAttribute as Ie, Mesh as Ct, Group as xa, MeshLambertMaterial as Li, CylinderGeometry as fi, BufferAttribute as ft } from "three";
 
 var ym = {
@@ -4988,9 +4990,6 @@ var { river: Ll, trail: Vi, road: hv } = ym,
   wt = (i, e = 0, t = 1) => Rt(e, zt(t, i)),
   Tt = (i, e, t) => i + (e - i) * t,
   Ln = (i, e, t) => ((t = wt((t - i) / (e - i))), t * t * (3 - 2 * t)),
-  sa = (i) => [(i >> 16) / 255, ((i >> 8) & 255) / 255, (i & 255) / 255],
-  Mm = (i, e) => i.map((t) => t * e),
-  mi = (i, e, t) => i.map((n, a) => Tt(n, e[a], t)),
   _m = 12157232,
   Bn = () => (_m = (Math.imul(1664525, _m) + 1013904223) >>> 0) / 4294967296,
   Xe = (i, e) => Tt(i, e, Bn()),
@@ -5002,11 +5001,7 @@ async function Sm() {
 }
 var On = (i, e) => (wt(Zt(e / ae), 0, 1119) * 1e3 + wt(Zt(i / ae), 0, 999)) * 6,
   Yt = (i) => (rt[i] * 256 + rt[i + 1]) * 0.02 - 5;
-function Mt(i, e) {
-  ((i = wt(i / ae, 0, 998.99)), (e = wt(e / ae, 0, 1118.99)));
-  let t = (_1(e) * 1e3 + _1(i)) * 6;
-  return ((i %= 1), (e %= 1), Tt(Tt(Yt(t), Yt(t + 6), i), Tt(Yt(t + 6e3), Yt(t + 6006), i), e));
-}
+var Mt = groundY;
 function An(i, e = 0, t = Ll) {
   i = wt(i, 0, t.length - 1.01);
   let n = _1(i),
@@ -6929,142 +6924,6 @@ function Vm(i) {
   }
   return (a !== void 0 && (o.gpuType = a), o);
 }
-var R6 = `
- vec2 mapXZ=wp.xz/1.52;
- if(mapXZ.y<646. && mapXZ.y>235.){
- float east=427.716-.15536*mapXZ.x, west=624.50-.976*mapXZ.x;
- float bend=max(0.,1.-abs(east-west)/15.);
- float axis=max(east,west)+3.75*bend*bend;
- float crossSlope=mix(.15536,.976,clamp(.5+(west-east)/30.,0.,1.));
- float crossDam=(mapXZ.y-axis)*1.52*inversesqrt(1.+crossSlope*crossSlope);
- vec2 dl=mapXZ-vec2(122.,543.);
- vec2 flume=vec2(dot(dl,vec2(.714,-.700)),dot(dl,vec2(.700,.714)));
- float sunlit=.73+.29*l;
- if(flume.x>34.7 && crossDam>-34. && crossDam<117. && wp.y>6.){
-   float grain=noise(wp.xz*4.4);
-   float patches=noise(wp.xz*.114)+.25*noise(wp.xz*.65);
-   float jit=.26*(dapple-.71)+.16*(grain-.5);
-   float width=abs(crossDam+.4)+jit;
-   float tracks=smoothstep(.13,.61,abs(width-.96));
-   vec3 gravelRoad=mix(gravel,vec3(.75,.697,.625),.26)*(.88+.15*tracks);
-   gravelRoad*=vec3(1.04,1.04,1.08)*(.95+.13*patches);
-   gravelRoad*=.83+.17*ao+.19*dot(dv,vec2(.72,-.21));
-   vec3 rock=mix(grit*vec3(.76,.68,.61),vec3(.39,.255,.174),smoothstep(.63,.94,patches)*.65);
-   rock*=.65+.31*grain+.32*ao;
-   rock=mix(rock,.89*chalk,1.-smoothstep(16.2,17.55,wp.y+jit*3.));
-   vec3 sod=mix(vec3(.307,.352,.153),vec3(.595,.536,.289),clamp(.73*patches+.2*dapple-.09,0.,1.));
-   sod*=.53+.29*grain+.22*soil.g+.12*noise(wp.xz*12.)+.28*gravel.g;
-   sod*=.96+.04*sin(crossDam*2.17);
-   float bench=1.-smoothstep(1.58,2.1,abs(crossDam-64.5)+jit);
-   sod=mix(sod,gravelRoad*.94,bench*smoothstep(249.,267.,mapXZ.x));
-   vec3 mat=mix(rock,sod,smoothstep(-.2,.2,crossDam));
-   mat=mix(gravelRoad,mat,smoothstep(2.75,3.18,width));
-   float cover=smoothstep(-34.,-24.,crossDam)*(1.-smoothstep(82.,117.,crossDam));
-   cover*=smoothstep(6.,10.5,wp.y)*smoothstep(34.7,36.,flume.x);
-   color=mix(color,mat*sunlit,cover);
- }
- if(abs(flume.x)<35.3 && flume.y>=-35.5 && flume.y<42.){
-   vec2 p=flume*1.52;
-   vec2 joints=abs(fract(p/vec2(8.76,10.5)+.5)-.5)*vec2(8.76,10.5);
-   float seam=min(joints.x,joints.y);
-   float trace=1.-smoothstep(.003,.024+min(.14,dist*.0009),seam);
-   float stain=noise(p*vec2(.67,.075))*.09+.09*noise(p*vec2(.16,.032));
-   vec3 slab=vec3(.682,.616,.53)*(.72+stain+.12*dapple+.10*chalk.g);
-   slab*=1.-.27*trace;
-   slab*=1.-.25*smoothstep(32.,35.2,abs(flume.x));
-   slab*=1.-.31*smoothstep(39.7,41.6,flume.y);
-   color=slab*sunlit;
- }
- }
-`;
-function I6() {
-  let i = At.children.find((t) => t.material?.fragmentShader?.includes("vec3 gravelBar="))?.material;
-  if (!i) return;
-  let e = "gl_FragColor=vec4(haze(lin(color)*1.5),1.);";
-  ((i.fragmentShader = i.fragmentShader.replace(e, R6 + e)), (i.needsUpdate = !0));
-}
-function P6() {
-  let i = 47802;
-  function e() {
-    return ((i = (Math.imul(i, 1664525) + 1013904223) >>> 0), i / 4294967296);
-  }
-  function t(c) {
-    let l = 427.716 - 0.15536 * c,
-      d = 624.5 - 0.976 * c;
-    return Math.max(l, d) + 3.75 * Math.max(0, 1 - Math.abs(l - d) / 15) ** 2;
-  }
-  let n = new ye.IcosahedronGeometry(1, 0),
-    a = new ye.ShaderMaterial({
-      uniforms: St,
-      vertexShader: `
- varying vec3 wp,stone;
- void main(){
- wp=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
- stone=instanceColor*(.65+.48*position.y);
- gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
- }`,
-      fragmentShader:
-        xn +
-        `
- varying vec3 stone;
- uniform sampler2D low_shale;
- void main(){
- vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));
- vec3 tint=texture2D(low_shale,wp.xz*.87+wp.y*.32).rgb;
- float l=.66+.52*max(0.,dot(n,sun))+.21*n.y;
- gl_FragColor=vec4(haze(lin(stone*(tint+.52)*l)*1.5),1.);
- }`,
-    }),
-    r = new ye.Object3D(),
-    s = new ye.Color(),
-    o = new ye.InstancedMesh(n, a, 2750);
-  for (let c = 0; c < 2750; c++) {
-    let l = 8 + 92 * e(),
-      d = (c % 2 ? -1 : 1) * (5.4 + e() * 8.7),
-      [u, p] = An(l, d),
-      h = Mt(u, p),
-      b = 0.16 + e() * 0.37;
-    (r.position.set(u, h + 0.004, p),
-      r.rotation.set(e() * 0.6, e() * 6.28, e() * 0.54),
-      r.scale.set(b * 1.28, b * 0.82, b * 1.18),
-      r.updateMatrix(),
-      o.setMatrixAt(c, r.matrix));
-    let g = 0.46 + e() * 0.32;
-    o.setColorAt(c, s.setRGB(g, g * 0.946, g * 0.87));
-  }
-  At.add(o);
-  for (let c = 130; c < 993; c += 32) {
-    let l = (c + 16) * ae,
-      d = t(c + 16) * ae - 12,
-      u = new ye.LOD(),
-      p = new ye.InstancedMesh(n, a, 1580);
-    u.position.set(l, 21, d);
-    let h = 0;
-    for (let b = 0; b < 1580; b++) {
-      let g = c + e() * 32,
-        m = 3.49 + 24.3 * Math.pow(e(), 1.27),
-        f = t(g - 0.5) - t(g + 0.5),
-        v = m / Math.hypot(1, f),
-        x = g * ae - v * f,
-        y = t(g) * ae - v,
-        T = Mt(x, y);
-      if (T < 15.63 || x / ae < 110) continue;
-      let S = (0.158 + e() * 0.45) * Math.min(1, 0.72 + (m - 3.49) * 0.36);
-      (r.position.set(x - l, T - 21 - 0.045, y - d),
-        r.scale.set(S * (0.83 + 0.36 * e()), S * (0.38 + 0.39 * e()), S * (0.63 + 0.47 * e())),
-        r.rotation.set(-0.32 + e() * 0.5, e() * 6.28, e() * 0.42 - 0.21, "ZXY"),
-        r.updateMatrix(),
-        p.setMatrixAt(h, r.matrix),
-        T < 16.67 + e() * 0.58
-          ? s.setRGB(0.67, 0.635, 0.551)
-          : e() < 0.24
-            ? s.setRGB(0.406, 0.281, 0.217)
-            : s.setRGB(0.312, 0.302, 0.296),
-        p.setColorAt(h++, s.multiplyScalar(0.76 + 0.5 * e())));
-    }
-    ((p.count = h), u.addLevel(p, 0), u.addLevel(new ye.Group(), 99, 0.08), At.add(u));
-  }
-}
 function Wm(i) {
   let e = [];
   (i.updateMatrixWorld(!0),
@@ -7179,7 +7038,7 @@ function D6() {
     (n.material.userData.skip = !0));
 }
 function qm() {
-  (I6(), P6(), D6(), U6());
+  (D6(), U6());
 }
 var Xm = [
   {
@@ -7633,8 +7492,7 @@ var Km = [
   Jm = 454 * ae,
   Ym = 526 * ae,
   jl = 320 * ae,
-  Hl,
-  mu = new Set();
+  Hl;
 function C1() {
   Hl = new Uint8Array(gi * gi);
   function i(t, n, a) {
@@ -7654,7 +7512,7 @@ function C1() {
       for (let p = c - d; p <= c + d; p++) {
         let h = u * 1e3 + p,
           b = Math.hypot(p * ae - t, u * ae - n) - a;
-        (b < 2.62 && mu.add(h), b < 1.35 && (rt[h * 6 + 4] = Math.min(rt[h * 6 + 4], Math.max(0, Math.round((b + 5) * 16)))));
+        (b < 1.35 && (rt[h * 6 + 4] = Math.min(rt[h * 6 + 4], Math.max(0, Math.round((b + 5) * 16)))));
       }
   }
   function e(t, n, a) {
@@ -7680,60 +7538,6 @@ function C1() {
     e(r(n), r(a), 1.96);
   }
   e(Vi[854], [752 * ae, 674 * ae], 0.98);
-}
-function N6() {
-  let i = new ye.BufferGeometry(),
-    e = [],
-    t = [];
-  for (let r of mu) {
-    let s = r % 1e3,
-      o = Math.floor(r / 1e3),
-      c = e.length / 3;
-    for (let [l, d] of [
-      [0, 0],
-      [0, 1],
-      [1, 1],
-      [1, 0],
-    ])
-      e.push((s + l) * ae, Yt((r + d * 1e3 + l) * 6), (o + d) * ae);
-    t.push(c, c + 1, c + 2, c, c + 2, c + 3);
-  }
-  (i.setAttribute("position", new ye.Float32BufferAttribute(e, 3)), i.setIndex(t));
-  let n = new ye.DataTexture(Hl, gi, gi, ye.RedFormat);
-  ((n.minFilter = n.magFilter = ye.LinearFilter), (n.needsUpdate = !0));
-  let a = new ye.ShaderMaterial({
-    uniforms: { ...St, trailMask: { value: n } },
-    transparent: !0,
-    depthWrite: !1,
-    polygonOffset: !0,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -2,
-    vertexShader: "varying vec3 wp;void main(){wp=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}",
-    fragmentShader:
-      xn +
-      lo +
-      Zn +
-      `
- uniform sampler2D trailMask,low_gravel,low_chalk,low_silt;
- void main(){
-  float d=distance(wp,cameraPosition);
-  if(d>115.)discard;
-  float fill=texture2D(trailMask,(wp.xz-vec2(${Jm.toFixed(3)},${Ym.toFixed(3)}))/${jl.toFixed(3)}).r;
-  if(fill<.04)discard;
-  vec2 p=wp.xz;
-  float grain=noise(7.*p)*.4+noise(1.35*p)*.6;
-  float a=smoothstep(.25,.78,fill+.64*(grain-.5))*(1.-smoothstep(77.,112.,d));
-  vec3 grit=texture2D(low_gravel,p*1.94).rgb;
-  vec3 fines=texture2D(low_chalk,p*.87).rgb;
-  vec3 dust=texture2D(low_silt,p*1.38).rgb;
-  vec3 aggregate=.48*grit+.23*fines+.29*dust;
-  vec3 stone=mix(aggregate,vec3(.79,.66,.54),.29)*vec3(1.12,1.04,.98);
-  stone*=.87+.19*grain+.09*noise(.48*p);
-  vec3 diffuse=vec3(.53,.56,.60)+sunshade(wp)*vec3(.72,.57,.41);
-  gl_FragColor=vec4(haze(lin(stone*diffuse)*1.5),a*.96);
- }`,
-  });
-  (hn(i, a), mu.clear());
 }
 function Zm(i, e, t, n, a, r, s = 1, o = 1.47) {
   let c = document.createElement("canvas");
@@ -7765,7 +7569,6 @@ function Zm(i, e, t, n, a, r, s = 1, o = 1.47) {
     r.push(u));
 }
 function Qm(i, e, t) {
-  (Hl || C1(), N6());
   let n = [9466968, 8744533, 9729880, 9401172, 9861212, 8809041, 9928544];
   for (let [a, r, s, o, c, l, d] of Km) {
     let u = Math.atan2(r - o, s - c),
@@ -9734,57 +9537,10 @@ function f2(i) {
             : vn(["aster_a", "seaoats_b", "bunchgrass_a", "bunchgrass_a", "sedge_a"]);
       (o > 18 && Bn() < 0.45) || Ya(c, a, r, Xe(0.55, 1.23), Xe(0, jt), 0.062);
     }
-  (H6(), s2(Ya));
+  buildStones(At, St, { along: An, rt, bin: T1["stones.bin"] });
+  _m = 2865671870; // as above
+  s2(Ya);
 }
-var u2 = [],
-  la;
-function H6() {
-  let i = new ye.IcosahedronGeometry(1, 1),
-    e = i.attributes.position;
-  for (let n = 0; n < e.count; n++) {
-    let a = e.getX(n),
-      r = e.getY(n),
-      s = e.getZ(n),
-      o = 1 + 0.075 * Je(a * 5 + r * 21 + s * 2);
-    e.setXYZ(n, a * o, r * o * 0.64, s * o * 0.78);
-  }
-  i.computeVertexNormals();
-  let t = new ye.ShaderMaterial({
-    uniforms: St,
-    vertexShader: `
- varying vec3 wp,n,al;
- void main(){wp=(instanceMatrix*vec4(position,1.)).xyz;n=normalize(mat3(instanceMatrix)*normal);al=instanceColor;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-    fragmentShader:
-      xn +
-      Zn +
-      `
- varying vec3 n,al;
- uniform sampler2D low_chalk,low_shale;
- void main(){
- vec2 st=wp.xz+wp.y*.7;
- vec3 rock=mix(texture2D(low_shale,st*1.73).rgb,texture2D(low_chalk,st).rgb,.45);
- vec3 N=normalize(n);
- vec3 l=vec3(.47,.50,.55)*(.86+.29*N.y)+sunshade(wp)*max(.0,dot(N,sun)) * vec3(1.14,.97,.68);
- float wet=smoothstep(water+.06,water,wp.y);
- vec3 c=rock*al*l*(1.-.24*wet);
- c+=pow(max(.0,dot(normalize(normalize(cameraPosition-wp)+sun),N)),48.)*.21*wet;
- gl_FragColor=vec4(haze(lin(c)*1.5),1.);
- }`,
-  });
-  la = U1(i, t, 1850);
-  for (let n = 10; n < 1738; n += 1.1) {
-    let a = Xe(-7.5, 7.5),
-      [r, s] = An(n, a),
-      o = Xe(0.035, 0.145);
-    Bn() < 0.15 && (o *= 2.3);
-    for (let c = 0; c < 7; c++) {
-      let l = r + Xe(-0.8, 0.8),
-        d = s + Xe(-0.8, 0.8);
-      u2.push({ x: l, z: d, y: Mt(l, d), s: o * Xe(0.25, 1.2), a: Xe(0, 6.28), f: Xe(0.52, 1.28) });
-    }
-  }
-}
-var G6 = new ye.Color();
 function p2(i, e, t, n) {
   o2(i, e);
   let a = Object.values(D1);
@@ -9807,20 +9563,8 @@ function p2(i, e, t, n) {
   }
   for (let r of a)
     for (let s of r.family) for (let o of s.batch) ((o.visible = o.count > 0), (o.instanceMatrix.needsUpdate = !0));
-  if (((la.count = 0), !t))
-    for (let r of u2)
-      (r.x - i) ** 2 + (r.z - e) ** 2 > 26 ** 2 ||
-        la.count >= 1850 ||
-        (Ja.position.set(r.x, r.y, r.z),
-        Ja.scale.setScalar(r.s),
-        Ja.rotation.set(r.a * 0.053, r.a, 0.28 * Je(r.a)),
-        Ja.updateMatrix(),
-        la.setColorAt(la.count, G6.setRGB(r.f, r.f * 0.936, r.f * 0.843)),
-        la.setMatrixAt(la.count++, Ja.matrix));
-  ((la.visible = la.count > 0), (la.instanceMatrix.needsUpdate = !0), la.instanceColor && (la.instanceColor.needsUpdate = !0));
 }
 var Au = new Uint8Array(112e4),
-  y2 = [],
   _2 = [];
 function b2(i, e, t, n, a) {
   let r = Zt(i / ae),
@@ -9865,113 +9609,8 @@ function w2() {
     }
   Eu(650 * ae, 683 * ae, 17, 1);
   for (let e = 0; e < 24; e++) Eu((650 + Xe(-8, 8)) * ae, (683 + Xe(-4, 4)) * ae, Xe(4, 10), vn([0, 3, 2, 4]));
-  let i = new ye.ShaderMaterial({
-    uniforms: St,
-    vertexShader: `
- varying vec3 wp,c;varying vec2 data;attribute vec3 color;
- void main(){wp=position;c=color;data=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
-    fragmentShader:
-      xn +
-      lo +
-      Zn +
-      `varying vec3 c;
-varying vec2 data;
-uniform sampler2D low_gravel,low_gravel_n,low_silt,low_soil,low_shale,low_chalk,low_litter,low_water;
-void main(){
- vec2 uv=wp.xz*.63+wp.y*vec2(.05,.32);
- float dist=distance(cameraPosition,wp);
- vec3 N=normalize(cross(dFdx(wp),dFdy(wp)));
- vec3 V=normalize(cameraPosition-wp);
- float wet=1.-smoothstep(.015,.11,wp.y-water);
- float h=wp.y-water;
- float bank=data.x;
- float dapple=noise(wp.xz*.58)+noise(3.15*wp.xz)*.31+noise(wp.xz*10.1)*.12;
- vec3 gravel=texture2D(low_gravel,uv).rgb;
- vec3 clay=texture2D(low_silt,uv*.84).rgb;
- vec3 grit=texture2D(low_shale,uv*.88).rgb;
- vec3 soil=texture2D(low_soil,uv*.76).rgb;
- vec3 litter=texture2D(low_litter,uv*.81).rgb;
- vec3 chalk=texture2D(low_chalk,uv*.69).rgb;
- vec3 top=mix(soil,litter,smoothstep(.38,1.,dapple+data.y*.27));
- top=mix(top,top*vec3(.72,.84,.53),smoothstep(.8,1.26,dapple));
- float grav=smoothstep(.37,.77,dapple+.08);
- vec3 shale=mix(grit,chalk,smoothstep(.71,1.,dapple));
- vec3 gravelBar=mix(mix(clay,shale,smoothstep(.12,.41,dapple)*.56),gravel,grav);
- float edge=smoothstep(1.45,4.,bank+2.75*(dapple-.86));
- vec3 base=mix(gravelBar,top,edge);
- base*=mix(vec3(1.),mix(vec3(.80,.86,.87),vec3(1.07,1.18,1.),c.r),edge);
- float relief=clamp(1.-N.y,0.,1.);
- base=mix(base,shale,smoothstep(.2,.46,relief));
- vec2 g=fract(uv)*.5;
- float height=texture2D(low_gravel_n,g+vec2(0.,.5)).r;
- vec2 dv=vec2(texture2D(low_gravel_n,g).r,texture2D(low_gravel_n,g+vec2(.5,0.)).r)*2.-1.;
- float ao=texture2D(low_gravel_n,g+.5).r;
- vec3 n=normalize(N+vec3(dv.x,0.,-dv.y)*mix(.28,1.1,grav*(1.-edge)));
- base*=mix(1.,.53+.5*ao+.06*height,grav*(1.-edge));
- float l=sunshade(wp);
- vec3 spec=normalize(V+sun);
- float nl=clamp(dot(sun,n),0.,1.);
- vec3 lit=vec3(.52,.53,.57)*(.65+.35*N.y)+max(0.,dot(N,sun)+.8)*l*nl*vec3(1.03,.84,.62);
- float caustic=min(texture2D(low_water,vec2(.5,0.)+fract(.51*wp.xz+time*.046)*vec2(.25,1.)).r,texture2D(low_water,vec2(.5,0.)+fract(.58*wp.zx-time*.036)*vec2(.25,1.)).r);
- float lightpath=exp(-max(0.,-h)*.29);
- base*=mix(1.,.76,wet);
- vec3 color=base*lit*mix(vec3(1.),vec3(.88,.99,.79)*(.8+caustic*1.8),smoothstep(.0,.06,-h));
- color+=l*pow(max(.0,dot(n,spec)),88.)*vec3(.59,.45,.3)*wet;
- color=mix(vec3(.109,.226,.167),color,lightpath);
- float distant=smoothstep(25.,108.,dist);
- color=mix(color,c*(.53+.47*l),max(distant*.93,smoothstep(6.,10.,wp.y)));
- gl_FragColor=vec4(haze(lin(color)*1.5),1.);
-}
-`,
-  });
-  for (let e = 36; e < 996; e += 64)
-    for (let t = 160; t < 1119; t += 64) {
-      let r = function (o) {
-          let c = [],
-            l = [],
-            d = [],
-            u = [],
-            p = 64 / o + 1;
-          for (let h = 0; h <= 64; h += o)
-            for (let b = 0; b <= 64; b += o) {
-              let g = zt(e + b, 998),
-                m = zt(t + h, 1118),
-                f = (m * 1e3 + g) * 6,
-                v = g * ae,
-                x = m * ae,
-                y = Yt(f),
-                T = rt[f + 2] / 5 - 13,
-                S = rt[f + 4] / 16 - 5,
-                A = rt[f + 5] / 255,
-                E = rt[f + 3] / 255,
-                M = 0.5 + 0.17 * Je(v * 0.45 + Je(x * 0.7)) + 0.19 * Je(x * 0.13 + v * 0.12) + 0.16 * st(v * 0.058 - x * 0.071),
-                w = mi(sa(12030803), sa(9344841), M);
-              ((w = mi(w, sa(5788718), E * 0.85)),
-                (w = mi(w, sa(11569759), A)),
-                y > 8 &&
-                  ((w = mi(sa(12818513), sa(9147723), M)),
-                  (y > 22 || m < 423 - 0.15 * g) && (w = Mm(sa(12432276), Xe(0.83, 1.1)))),
-                T < 8 && (w = mi(sa(12097643), w, Ln(0.2, 7, T))),
-                y < 0.2 && (w = mi(sa(4412485), w, Ln(-0.8, 0.2, y))),
-                S < 2 && T > 5.5 && (w = mi(sa(S < -1.5 ? 12037016 : 14006150), w, Ln(-0.32, 1.3, S))));
-              let H =
-                (0.93 +
-                  wt((Yt(f - 6) - Yt(f + 6)) * 0.122 + (Yt(f - 6e3) - Yt(f + 6e3)) * 0.11, -0.5, 0.23) +
-                  Xe(-0.05, 0.05)) *
-                (1 - Au[f / 6] / 310);
-              if ((c.push(v, y, x), d.push(T, E), l.push(...mi(sa(1581872), w, H)), b * h)) {
-                let O = c.length / 3 - 1;
-                u.push(O - p - 1, O - 1, O, O - p - 1, O, O - p);
-              }
-            }
-          return hn(Bl(c, l, d, u), i);
-        },
-        n = (e + 32) * ae,
-        a = (t + 32) * ae;
-      if (a < 410) continue;
-      let s = { x: n, z: a, lo: r(4), hi: null, tile: r };
-      y2.push(s);
-    }
+  buildGround(At, St, { rt, trail: Hl, trailSize: gi, trailBox: [Jm, Ym, jl], shade: Au, tex: qa, along: An });
+  _m = 2200999145; // keeps the plant positions of the released game
 }
 function M2() {
   f2(_2);
@@ -9981,6 +9620,8 @@ var m2 = -999,
   v2 = !1,
   x2 = 0;
 function S2(i, e, t = !1) {
+  updateGround(i, e);
+  updateStones(i, e, je.rotation.y, t);
   let n = je.rotation.y;
   if (ln(m2 - i, g2 - e) < 2.4 && v2 === t && mt(x2 - n) < 0.175) return;
   x2 = n;
@@ -9993,11 +9634,6 @@ function S2(i, e, t = !1) {
       return !t && mt(je.rotation.x) < 0.8 && d * a + u * r + 15 < wm(d * d + u * u) * s;
     };
   ((m2 = i), (g2 = e), (v2 = t));
-  for (let c of y2) {
-    let l = ln(i - c.x, e - c.z),
-      d = l < (t ? 180 : 162);
-    (d && !c.hi && (c.hi = c.tile(1)), c.hi && (c.hi.visible = d), (c.lo.visible = !d && l < 1050));
-  }
   p2(i, e, t, o);
 }
 var T2 = {
@@ -11368,6 +11004,7 @@ async function av() {
     await Sm(),
     await Cm(),
     km(),
+    initHeights(rt),
     Pm(),
     C1(),
     w2(),

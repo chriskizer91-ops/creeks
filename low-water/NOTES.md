@@ -8,8 +8,15 @@ A walkable 3D creek (Waxahachie Creek / Buffalo Creek Wetland, Texas) on New Yea
 - Units are metres. `ae` = 1.52 m per terrain cell. `rt` = terrain bytes, 6 per cell: height (2 bytes), distance from creek `b/5-13` m, tree cover, trail distance `b/16-5` m, wetness/pond.
 - Creek coordinates: `An(t, off)` -> [x,z]; `Mt(x,z)` ground height; water surface is `St.water.value`.
 
+- Ground (`src/ground.js`): `groundY(x,z)` (= `Mt`) is the one height function: B-spline over the 1.52 m grid plus small relief near the creek. `GROUND_Y` is the same function in GLSL; keep the two in step. Drawn as 8 nested grids around the viewer, `updateGround(x,z)` every frame. `zones()` decides what lies where, `looseAt()` is its short JS copy for loose leaves and pebbles. `WET` has wet margin, light loss under water and warm bounce light; stones use it too.
+- Loose things (`src/stones.js`): placed stones (creek, limestone, riprap, dam face) with 3 levels of detail, and fields of leaves, twigs and pebbles recycled around the viewer.
+- Rebuild ground assets: `python3 tools/ground.py <2k jpgs> <aerial>` and `node tools/stones.mjs <gltf folder> <forest_leaves_03 8k jpg>`.
+
 ## Look
 Ground truth is the winter photographs inside the atlas: bare grey-brown trees, tan grass, brown leaf litter, olive water, clear low sun. Muted colours, no painted look.
 
 ## Asset credits (all CC0)
 Sky: Poly Haven "Autumn Field (Pure Sky)".
+Ground (Poly Haven): ganges_river_pebbles, brown_mud_03, forest_leaves_03, leaves_forest_ground, withered_grass, gravel_floor_02, river_small_rocks.
+Stones (Poly Haven): namaqualand_stones_01, namaqualand_boulder_05, namaqualand_boulders_01, namaqualand_rocks_01. Single leaves are cut from forest_leaves_03.
+Public domain: aerial photograph of the site, USDA NAIP 2024 (g_air.webp, recoloured for winter).
