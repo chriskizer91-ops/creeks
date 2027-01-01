@@ -29,7 +29,7 @@ const stoneF = SHADE + `
 varying vec2 st;varying vec3 tone;flat varying vec3 m0,m1,m2;
 void main(){
  vec3 V=cameraPosition-wp;float dist=length(V);V/=dist;
- vec3 n=texture2D(low_st_nrm,st).rgb*2.-1.;
+ vec3 n=texture2D(low_st_nrm,st).rgb*2.-1.;float blunt=clamp(1.-length(n),0.,1.);
  vec3 N=normalize(m0*n.x+m1*n.y+m2*n.z);
  if(dot(N,V)<-.3)N=normalize(N+V*.3);
  vec3 al=lin(texture2D(low_st_alb,st).rgb);
@@ -37,7 +37,11 @@ void main(){
  al=mix(al,g*vec3(1.13,1.,.8),clamp(tone.y,0.,1.))*tone.x;
  float low=1.-smoothstep(.0,.07,up+.02*sin(wp.x*31.)*sin(wp.z*27.));
  al=mix(al,vec3(.115,.088,.058),low*.6); // mud at the foot
+ // silt dried on top and in the hollows, so no two neighbours share a tone
+ float dust=sin(wp.x*9.+3.*sin(wp.z*7.))*sin(wp.z*11.+2.*sin(wp.x*5.))*.5+.5;
+ al=mix(al,vec3(.20,.168,.122),.45*dust*smoothstep(.2,.9,N.y)*(1.-smoothstep(.1,.9,up*6.)*.5));
  float rough=.86;soak(al,rough,wp.y-water,0.);
+ rough=max(rough,mix(.3,.62,smoothstep(2.,22.,dist))+blunt*.5); // what the pixel cannot resolve must not glitter
  float ao=mix(.4,1.,smoothstep(-.02,.12,up))*(.6+.4*smoothstep(-.6,.5,N.y));
  float sh=sunshade(wp+N*.02);
  vec3 c=surf(al,N,V,rough,ao,sh);
@@ -78,13 +82,14 @@ function placeStones(along, rt) {
   // cobbles sorted by the current: coarse patches with finer ones around them
   for (let n = 104; n < 1738; n += 0.55) {
     const side = rnd() < 0.5 ? -1 : 1, patch = 0.5 + 0.5 * Math.sin(n * 0.21 + side * 2) * Math.sin(n * 0.083);
-    if (rnd() > 0.35 + patch * 0.65) continue;
+    if (rnd() > 0.14 + patch * 0.72) continue;
     const [cx, cz] = along(n, side * pick(1.2, 6.2)), big = 0.055 + 0.1 * patch * rnd();
     for (let c = 0; c < 6; c++) {
       const a = pick(0, 6.283), r = Math.sqrt(rnd()) * 1.1, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, t = T(x, z);
       if (t > 5.5 || groundY(x, z) > 1.1 || rnd() > looseAt(x, z, groundY(x, z), tmp)[1] * 1.15 + (t < 0 ? 0.25 : 0.02)) continue;
-      const s = Math.min(0.42, big * (1 - rnd() * 0.97) ** -0.42);
-      put(rnd() < 0.12 && s > 0.16 ? lime : any(creek), x, z, s * pick(0.8, 1.25), pick(0.18, 0.5), 0.7, pick(0.62, 1.12), pick(0.3, 0.9), pick(0.65, 1));
+      // mostly small, a few cobbles the size of a loaf; the big ones sit deep in the silt
+      const s = Math.min(0.46, big * (0.5 + 0.5 * rnd()) * (1 - rnd() * 0.985) ** -0.5), rock = rnd();
+      put(rnd() < 0.12 && s > 0.16 ? lime : any(creek), x, z, s * pick(0.8, 1.25), pick(0.22, 0.5) + Math.min(0.2, s * 0.6), 0.7, rock < 0.16 ? pick(0.3, 0.45) : rock > 0.9 ? pick(1, 1.25) : pick(0.5, 0.9), rock < 0.16 ? pick(0, 0.3) : pick(0.35, 1), pick(0.55, 1.05));
     }
   }
   // limestone blocks in the gully where the turtle photograph was taken: the lowest spots of a small area

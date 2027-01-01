@@ -3,6 +3,8 @@ import "./audio.js";
 import { makeTrees } from "./trees.js";
 import { plantWoods } from "./woods.js";
 import { makeWood } from "./wood.js";
+import { makeLichen } from "./lichen.js";
+import { buildNest } from "./nest.js";
 import { SHADOW as Zn, LIGHT as xn, Camera, stdMat, sunDir, lightUniforms, passingClouds } from "./light.js";
 import { initHeights, groundY, buildGround, updateGround } from "./ground.js";
 import { buildStones, updateStones } from "./stones.js";
@@ -6232,7 +6234,9 @@ function i2() {
       [o.clone().lerp(l, 0.46), o.clone().add(Ue(1, -0.5, 1.28)), 0.07, 0.012],
       [o.clone().lerp(l, 0.72), o.clone().add(Ue(-1.1, 0.75, -1.5)), 0.062, 0.01],
       [o.clone().lerp(l, 0.25), o.clone().add(Ue(-0.5, 0.35, 0.3)), 0.03, 0.006],
-    ]),
+      // the perch runs on past the feet and ends in a broken spur
+      { pts: [[0, -0.032, 0], ...[[0.13, 0.012], [0.25, 0.006], [0.34, 0.03], [0.4, 0.022]].map(([k, y]) => { let u = o.clone().sub(l).setY(0).normalize(); return [u.x * k, y - 0.032 + k * 0.25, u.z * k]; })], r: [0.031, 0.026, 0.021, 0.015, 0.006] },
+    ], 4, o),
   ),
     gu("kingfisher", o, 1.25, 0.63, !1),
     Vr(
@@ -6397,62 +6401,6 @@ var NEST = (() => {
     );
   return p;
 })();
-function z6() {
-  let { stem: i, get: e } = Mu(),
-    t = (s, o, c) => Ue(s, o, c);
-  function n(s, o, c = 0) {
-    let l = (0.082 - 0.013 * s) * Math.sqrt(1 - (1 - s) ** 2) + c;
-    return t(Math.cos(o) * l, (s - 0.45) * 0.121 + 0.011 * Math.cos(2 * o) * s, Math.sin(o) * l);
-  }
-  let a = 38,
-    r = 10;
-  for (let s = 0; s < r; s++) {
-    let o = [];
-    for (let c = 0; c <= a; c++) o.push(n((s + 0.22) / r, (c / a) * jt, s > 0.5 ? ze(-0.002, 0.002) : 0));
-    i(
-      o,
-      o.map(() => 0.0095),
-      s < 6 ? r2 : ka,
-      6,
-    );
-  }
-  for (let s = 0; s < 234; s++) {
-    let o = ze(0.02, 1.08),
-      c = oa(),
-      l = ze(-0.4, 0.44),
-      d = ze(0.0011, 0.0029),
-      u = [];
-    for (let p = 0; p < 7; p++) {
-      let h = c + p * 0.193,
-        b = o + (l * (p - 3)) / 6;
-      u.push(n(Math.max(0.002, Math.min(1.08, b)), h, ze(0.004, 0.014)));
-    }
-    i(
-      u,
-      u.map((p, h) => (h === 0 || h === 6 ? 5e-4 : d)),
-      ca([r2, ka, ka, _u, [1.95, 1.78, 1.53]]),
-      3,
-    );
-  }
-  for (let s of [-1, 1])
-    for (let o = 0; o < 12; o++) {
-      let c = ze(-0.05, 0.043),
-        l = (0.061 + c * 0.21) * s;
-      i(
-        [
-          t(c - 0.009, 0.014, l * 0.95),
-          t(c, 0.078, l + s * 0.013),
-          t(c, 0.086, l),
-          t(c + 0.004, 0.072, l - s * 0.012),
-          t(c + 0.018, 0.018, l * 0.84),
-        ],
-        [0.001, 0.003, 0.0021, 0.0027, 5e-4],
-        ca([_u, ka]),
-        4,
-      );
-    }
-  return e();
-}
 var P1 = [];
 function s2(i) {
   let e = new ye.ShaderMaterial({
@@ -6480,9 +6428,11 @@ function s2(i) {
   vec3 N=normalize(n);
   vec3 V=normalize(cameraPosition-wp);if(dot(N,V)<0.)N=-N;
   float grain=lum(tex3(low_bark_smooth,st*vec2(4.,1.3)))/.16;
-  vec3 a=lin(mix(vec3(.47,.41,.34),wood*.6,.6))*mix(1.,clamp(grain,.3,2.2),.7);
+  vec3 a=lin(wood)*mix(1.,clamp(grain,.3,2.2),.6);
   float rim=pow(max(0.,dot(-V,sun)),3.)*pow(1.-max(dot(N,V),0.),2.);
-  vec3 c=surf(a,N,V,.8,.75,sunshade(wp+N*.01))+sunColor*a*rim*1.5;
+  float sh=sunshade(wp+N*.01);
+  // dry grass and bark paper let the low sun through
+  vec3 c=surf(a,N,V,.8,.8,sh)+sunColor*a*(rim*1.5+.35*sh*max(-dot(N,sun),0.));
   gl_FragColor=vec4(haze(c),1.);
  }`,
   });
@@ -6496,7 +6446,7 @@ function s2(i) {
   }
   let n = 622.566 * ae,
     a = 659.97 * ae;
-  t(z6(), n, Mt(n, a) + 1.37, a + 1.35, 1, 0, 21);
+  t(buildNest(), n, Mt(n, a) + 1.37, a + 1.35, 1, 0, 21);
   { let g = Trees.snag(NEST, 3, Ue(n, Mt(n, a) + 1.37, a + 1.35)); P1.push({ mesh: g, x: n, z: a, d2: 1600 }); }
   for (let [u, p, h] of [
     [620.3, 663, 0.91],
@@ -6715,6 +6665,7 @@ function o2(i, e) {
   for (let t of P1) t.mesh.visible = (t.x - i) ** 2 + (t.z - e) ** 2 < t.d2;
 }
 var Trees,
+  Lichen,
   Wood,
   l2 = [],
   Ja = new ye.Object3D();
@@ -6845,7 +6796,9 @@ function f2(i) {
   _m = 2865671870; // as above
   s2(Ya);
   plantWoods({ T: Trees, add: (k, x, z, h, sink) => Ya(k, x, z, h, ze(0, jt), sink), along: An, rt, cell: ae, ground: Mt, trees: i, spots: c2 });
-  Trees.finish();
+  Trees.finish([[429.102 * ae, 544.094 * ae + 1.3, 40], [674.239 * ae, 748.002 * ae + 1.7, 34], [709.171 * ae, 692.8 * ae + 1.4, 30]]);
+  Lichen = makeLichen({ St, scene: At, Trees, ground: Mt, trail: Vi });
+  P1.push(...Lichen.limbs);
 }
 function p2(i, e, t, n) {
   o2(i, e);
@@ -8363,7 +8316,7 @@ av().catch((i) => {
 // Test hook: open the page with #lw to drive the camera from tools/shots.mjs
 if (location.hash.startsWith("#lw"))
   window.__lw = {
-    St, scene: At, camera: je, finds: Nt, trail: Vi, ye, renderer: () => B1, ground: Mt, along: An, state: Ht,
+    St, scene: At, camera: je, finds: Nt, trail: Vi, get lichen() { return Lichen.spots; }, ye, renderer: () => B1, ground: Mt, along: An, state: Ht,
     play() { _e("start").click(); },
     spot(i) { $l(i); },
     // x,z in metres, h = eye height above ground (or absolute when abs), yaw/pitch in radians

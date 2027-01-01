@@ -51,10 +51,9 @@ float sunshade(vec3 p){
  vec3 l=(toSun*vec4(p+vec3(0.,.03,0.),1.)).xyz*.5+.5;
  float fade=smoothstep(.42,.49,max(abs(l.x-.5),abs(l.y-.5)));
  if(fade>.999)return sunFarShade(p);
- float a=ign(gl_FragCoord.xy)*6.2832,lit=0.;
- vec2 r=vec2(cos(a),sin(a));
- for(int i=0;i<4;i++){lit+=shTap(depthSun,l-vec3(0.,0.,.0002),r*(.6+.9*float(i))/2048.,.0003);r=vec2(-.7374*r.x-.6755*r.y,.6755*r.x-.7374*r.y);}
- lit*=.25;
+ const vec2 r=vec2(1.35,.55)/2048.; // four fixed taps, each already smooth over two texels: no dots
+ l.z-=.0002;
+ float lit=.25*(shTap(depthSun,l,r,.0003)+shTap(depthSun,l,-r,.0003)+shTap(depthSun,l,vec2(-r.y,r.x),.0003)+shTap(depthSun,l,vec2(r.y,-r.x),.0003));
  return fade>0.?mix(lit,sunFarShade(p),fade):lit;
 }
 `;

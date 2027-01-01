@@ -14,39 +14,57 @@ const VS = `
 #ifdef MANY
 attribute vec4 place,turn;
 #endif
-varying vec3 wp,vN;varying vec2 vU;varying float vSeed;
+#ifndef MANY
+attribute vec2 grain;
+#endif
+varying vec3 wp,vN;varying vec2 vU,vG;varying float vSeed;varying vec3 vRel;
 void main(){
  vec3 p=position,n=normal;
  #ifdef MANY
+ vG=vec2(position.x,abs(atan(position.z,position.y))*.12)*place.w;
  float s=turn.z,c=sqrt(1.-s*s);
  p=vec3(p.x*c-p.y*s,p.x*s+p.y*c,p.z)*place.w;n=vec3(n.x*c-n.y*s,n.x*s+n.y*c,n.z);
  p=vec3(turn.x*p.x+turn.y*p.z,p.y,turn.x*p.z-turn.y*p.x)+place.xyz;
  n=vec3(turn.x*n.x+turn.y*n.z,n.y,turn.x*n.z-turn.y*n.x);
  vSeed=turn.w;
  #else
- p=(modelMatrix*vec4(p,1.)).xyz;vSeed=.5;
+ p=(modelMatrix*vec4(p,1.)).xyz;vSeed=.5;vG=grain;
  #endif
- wp=p;vN=n;vU=uv;
+ wp=p;vRel=p-cameraPosition;vN=n;vU=uv;
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 const FS = SHADOW + LIGHT + `
-varying vec3 vN;varying vec2 vU;varying float vSeed;uniform sampler2D map,nrm;uniform vec3 tint;
+varying vec3 vN;varying vec2 vU,vG;varying float vSeed;varying vec3 vRel;uniform sampler2D map,nrm,low_s_wood;uniform vec3 tint;
+// bump from a height difference: dh/dx, dh/dy on screen
+vec3 push(vec3 N,float hx,float hy){vec3 p=dFdx(vRel),q=dFdy(vRel),r1=cross(q,N),r2=cross(N,p);float d=dot(p,r1);return normalize(abs(d)*N-sign(d)*(hx*r1+hy*r2));}
 void main(){
  vec3 V=normalize(cameraPosition-wp),G=normalize(vN),N=G;
  if(!gl_FrontFacing)G=N=-N;
  vec3 a=tex3(map,vU);float l=lum(a);
  // old silver wood, browner where it is freshly washed out
  a=mix(vec3(l),a,mix(.45,.95,vSeed))*tint*mix(.85,1.15,fract(vSeed*7.));
- vec3 dp=dFdx(wp),dq=dFdy(wp);vec2 du=dFdx(vU),dv=dFdy(vU);
+ vec3 dp=dFdx(vRel),dq=dFdy(vRel);vec2 du=dFdx(vU),dv=dFdy(vU);
  vec3 b=cross(dq,G),t=cross(G,dp),T=b*du.x+t*dv.x,B=b*du.y+t*dv.y;
  float k=inversesqrt(max(dot(T,T),dot(B,B))+1e-20);vec2 g=texture2D(nrm,vU).xy*2.-1.;
  N=normalize(N+(T*g.x-B*g.y)*k);
+ // the scan is soft at arm's length: fine weathered grain along the log takes over there
+ float close=1.-smoothstep(3.,9.,distance(wp,cameraPosition));
+ if(close>0.){
+  vec2 u=vG.yx*vec2(1.,1.)*1.6,ux=dFdx(u),uy=dFdy(u);
+  float g0=lum(textureGrad(low_s_wood,u,ux,uy).rgb),gx=lum(textureGrad(low_s_wood,u+ux,ux,uy).rgb)-g0,gy=lum(textureGrad(low_s_wood,u+uy,ux,uy).rgb)-g0;
+  float gm=lum(textureLod(low_s_wood,u,6.).rgb);
+  a*=mix(1.,clamp(pow(g0/gm,1.7),.35,1.7),close*.8);
+  N=push(N,clamp(gx,-.2,.2)*.012*close,clamp(gy,-.2,.2)*.012*close);
+ }
  float h=wp.y-water,wet=1.-smoothstep(.015,.07,h);
  // a pale tide line of silt, then dark wet wood and a green film under water
  a=mix(a,vec3(.30,.27,.215),.3*smoothstep(.3,.12,h)*(1.-wet));
  a*=mix(1.,.38,wet);a=mix(a,a*vec3(.72,.85,.5),smoothstep(0.,-.1,h)*.7);
  float ao=.62+.38*smoothstep(-.7,.5,G.y);
- gl_FragColor=vec4(haze(surf(a,N,V,mix(.85,.32,wet),ao,sunshade(wp+G*.03))),1.);
+ vec3 c=surf(a,N,V,mix(.85,.32,wet),ao,sunshade(wp+G*.03)),am=skyLight(N);
+ // under trees: less blue sky, more light off leaves, mud and water
+ c+=ao*a*(lum(am)*vec3(1.12,1.,.84)*.75-am*.6+(sunColor*.11+.05)*vec3(1.05,1.,.9)*(.8-.4*N.y));
+ gl_FragColor=vec4(haze(c),1.);
 }`;
 
 export function makeWood({ St, scene, tex, bytes, decoder, ground }) {
@@ -106,7 +124,7 @@ export function makeWood({ St, scene, tex, bytes, decoder, ground }) {
     },
     // a log in the water from p to q; top = a point that has to lie exactly on its upper side
     log(p, q, name = "log", top = null, flip = false) {
-      const g = load(name)[0], b = index[name], n = g.P.length / 3, P = new Float32Array(n * 3), N = new Float32Array(n * 3);
+      const g = load(name)[0], b = index[name], n = g.P.length / 3, P = new Float32Array(n * 3), N = new Float32Array(n * 3), E = new Float32Array(n * 2);
       const dir = q.clone().sub(p), L = dir.length(), s = (L * 1.08) / (b.max[0] - b.min[0]), x0 = flip ? b.max[0] : b.min[0];
       dir.divideScalar(L);
       const side = new ye.Vector3(-dir.z, 0, dir.x).normalize(), up = side.clone().cross(dir).multiplyScalar(-1);
@@ -117,13 +135,14 @@ export function makeWood({ St, scene, tex, bytes, decoder, ground }) {
         const a = (g.P[i * 3] - x0) * f * s - L * 0.04, u = (g.P[i * 3 + 1] - my) * s, v = (g.P[i * 3 + 2] - mz) * f * s;
         const x = p.x + dir.x * a + up.x * u + side.x * v, y = p.y + dir.y * a + up.y * u + side.y * v, z = p.z + dir.z * a + up.z * u + side.z * v;
         P.set([x, y, z], i * 3);
+        E[i * 2] = a; E[i * 2 + 1] = Math.abs(Math.atan2(v, u)) * 0.16;
         const na = g.N[i * 3] * f, nu = g.N[i * 3 + 1], nv = g.N[i * 3 + 2] * f;
         N.set([dir.x * na + up.x * nu + side.x * nv, dir.y * na + up.y * nu + side.y * nv, dir.z * na + up.z * nu + side.z * nv], i * 3);
         if (top && (x - top.x) ** 2 + (z - top.z) ** 2 < 0.0144) hi = Math.max(hi, y);
       }
       if (top && hi > -1e8) for (let i = 1; i < P.length; i += 3) P[i] += top.y - hi;
       const o = new ye.BufferGeometry();
-      o.setAttribute("position", new ye.BufferAttribute(P, 3)); o.setAttribute("normal", new ye.BufferAttribute(N, 3)); o.setAttribute("uv", new ye.BufferAttribute(g.U, 2)); o.setIndex(new ye.BufferAttribute(g.I, 1));
+      o.setAttribute("position", new ye.BufferAttribute(P, 3)); o.setAttribute("normal", new ye.BufferAttribute(N, 3)); o.setAttribute("uv", new ye.BufferAttribute(g.U, 2)); o.setAttribute("grain", new ye.BufferAttribute(E, 2)); o.setIndex(new ye.BufferAttribute(g.I, 1));
       const m = new ye.Mesh(o, mat(name, false));
       scene.add(m);
       return m;

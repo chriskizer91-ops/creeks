@@ -5,7 +5,9 @@ import { createRequire } from "module";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 // hides the trees: for judging what grows under them
-const BARE = "L.scene.traverse((m)=>{const f=m.material?.fragmentShader;if(m.isInstancedMesh&&f&&/low_bark_elm/.test(f)){m.material.visible=false;const d=m.material.userData.depth;d&&(d.visible=false)}});";
+const BARE = "L.scene.traverse((m)=>{const f=m.material?.fragmentShader;if(m.isMesh&&f&&/uniform sampler2D bark,barkN/.test(f)){m.material.visible=false;const d=m.material.userData.depth;d&&(d.visible=false)}});";
+// stand d metres from lichen cluster i, h above it, and look at it
+const LOOKAT = "const at=(i,d,h,k=1)=>{const s=L.lichen[i],V=L.ye.Vector3,o=new V(s.side.x,0,s.side.z).normalize().multiplyScalar(d*k),p=s.p.clone().addScaledVector(s.up,.06);L.look(p.x+o.x,p.z+o.z,p.y+h,Math.atan2(o.x,o.z),-Math.atan2(h,d),1)};";
 export const VIEWS = {
   title: null,
   heron: "L.spot(0)", gauge: "L.spot(1)", turtle: "L.spot(2)", kingfisher: "L.spot(3)", lake: "L.spot(4)", outlet: "L.spot(5)", ridge: "L.spot(6)",
@@ -26,6 +28,9 @@ export const VIEWS = {
   p08: "L.look(197*1.52,406*1.52,40,Math.atan2(197-374,406-351),-.2)", rings: "L.creek(918,2.2,1.1,921,1,-.3);let p=L.along(921,1);for(let i=0;i<3;i++){let q=L.along(919.4+i*1.3,1.1-i*.9);L.ring(q[0],q[1],L.St.time.value-1.6+i*.55)}", p07: "L.stage(1.2);L.look(252.2*1.52,451.5*1.52,12.25,Math.atan2(252.2-305,451.5-510),-.285)", p00: "L.look(700*1.52,640*1.52,1.5,Math.atan2(700-676,640-672),-.05);document.getElementById('lakeMode').click()",
   floodMax: "L.stage(2.9);L.look(880*1.52,760*1.52,45,2.2,-.45)", floodMaxB: "L.stage(2.9);L.creek(700,2,1.5,745,0)", high2: "L.look(700*1.52,700*1.52,70,1.2,-.5)",
   lakeFull: "document.getElementById('lakeMode').click();L.spot(4)", leaves: "L.creek(918,2.2,1.1,921,1,-.3)", floodB: "L.stage(1.6);L.creek(1010,0,1.5,1060,0)", gaugeB: "L.creek(1078,-1,1.5,1068,3.5,1.6)", sky: "L.look(690*1.52,690*1.52,2,-1.2,.35)",
+  // golden-eye lichen: 25 cm away at 3x, the same by eye, and its limb from 3 m
+  lichen: LOOKAT + "at(0,.25,.06);L.zoom(24)", lichenN: LOOKAT + "at(0,.3,.1)", lichenW: LOOKAT + "at(0,3,.25)", lichenB: LOOKAT + "at(4,.3,.15,-1);L.zoom(30)", lichenC: LOOKAT + "at(6,1.2,.2)", lichenD: LOOKAT + "at(4,3,.9)",
+  nestC: "L.look(622.566*1.52+.03,659.97*1.52+.78,1.45,Math.PI,.03);L.zoom(34)", barkC: "L.spec(1,2.2,3)", barkD: "L.spec(4,2.2,3)",
   // the animals, close: orbit(find, distance, height, angle, fov)
   heron3: "L.orbit(0,3,.9,1.1,28)", heronF: "L.orbit(0,6,1.3,.1,16)", heronB: "L.orbit(0,8,1.5,-1.9,14)", heronZ: "L.orbit(0,8,.7,-1.35,15)",
   turtle1: "L.orbit(2,1.6,.75,1.5,26)", turtleB: "L.orbit(2,1.8,.9,-1.2,26)", turtleZ: "L.orbit(2,3,1,.8,16)",
