@@ -9,6 +9,12 @@ export const VIEWS = {
   heron: "L.spot(0)", gauge: "L.spot(1)", turtle: "L.spot(2)", kingfisher: "L.spot(3)", lake: "L.spot(4)", outlet: "L.spot(5)", ridge: "L.spot(6)",
   creekA: "L.creek(922,0,1.5,966,0)", creekB: "L.creek(700,2,1.5,745,0)", creekC: "L.creek(1290,-3,1.5,1330,0)",
   bank: "L.creek(905,6,1.5,930,-2)", kneel: "L.creek(912,3,.55,930,0,.1)", down: "L.creek(915,4.2,1.5,918,3.5,-.1)",
+  // trees track: specimens in a row on the lake bed, trunks close up, deep woods, the nest
+  specA: "L.spec(0)", specB: "L.spec(5)", specC: "L.spec(10)", specD: "L.spec(15)",
+  barkA: "L.spec(0,4,5)", barkB: "L.spec(4,4,5)", cedarN: "L.spec(15,5,2)", farN: "L.spec(0,24,8)",
+  grove: "L.look(640*1.52,545*1.52,1.6,0.6,.05)", groveB: "L.look(700*1.52,800*1.52,1.6,2.2,.05)",
+  nest: "L.look(622.566*1.52,659.97*1.52+.2,1.55,Math.PI,-.1)", logs: "L.look(671.5*1.52+2.6,741.9*1.52+2.6,1.5,.78,-.25)",
+  nestN: "L.look(622.566*1.52+.1,659.97*1.52+.55,1.55,Math.PI+.1,-.25)",
   trees: "L.look(683.1*1.52,621.7*1.52,1.6,Math.atan2(683.1-697,621.7-666),.02)",
   meadow: "L.look(650*1.52,700*1.52,1.6,2.6,-.06)", woods: "L.look(742.2*1.52,676.9*1.52,1.5,1.1,-.12)",
   blind: "L.look(640*1.52,655*1.52,1.6,Math.atan2(640-628,655-640),-.02)", sunward: "L.creek(960,0,1.4,915,0,1.2)",

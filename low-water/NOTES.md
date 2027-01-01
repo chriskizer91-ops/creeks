@@ -13,6 +13,12 @@ A walkable 3D creek (Waxahachie Creek / Buffalo Creek Wetland, Texas) on New Yea
 - Rebuild ground assets: `python3 tools/ground.py <2k jpgs> <aerial>` and `node tools/stones.mjs <gltf folder> <forest_leaves_03 8k jpg>`.
 - `src/water.js` all water (creek, Heron Lake, spillway pool, Bardwell Lake) in one shader: animated slope tile with slope variance in its mips, one HDR mirror pass that serves the nearest sheet, ground heights from a texture sampled with `Mt()`. Output is premultiplied (`alpha = 1 - T*(1-F)`), so the drowned ground shows through.
 - `src/built.js` bridge, gauge, outlet, intake tower, spillway, blinds, trailhead. `Kit` makes bevelled boxes, tubes, walls and sheets; materials are `concrete`, `wood`, `metal`, `asphalt` with rain streaks, rust, splash dirt and a high-water line. `tools/water_tex.py` makes the `s_*` and `w_*` textures.
+## Trees and dead wood
+- `src/grow.js` grows winter skeletons per species (`SPECIES`) and turns them into meshes: tubes for thick wood, camera-facing ribbons for twigs (never thinner than about a pixel; opacity carries the missing width), cards for cedar sprays, dead oak leaves and mistletoe.
+- `src/trees.js` `makeTrees()`: three mesh ranges (`FADE`), then lit impostors baked at start-up (8 directions per tree, albedo + normal), plus separate shadow casters. `T.add(kind, x, y, z, height, yaw)`, `T.finish()`, `T.update(x, z, hidden)`, `T.snag(sticks)` for hand-placed branches (nest tree, kingfisher perch). Which mesh is drawn in which pass (picture, reflection, near shadow, wide shadow) is decided in `put()`.
+- `src/woods.js` places undergrowth, bank thickets, upland cedars, hedgerows and the tree line beyond the map edge.
+- `src/wood.js` scanned logs, root wads, stumps and sticks; `W.log(p, q, name, top)` lays a log in the creek whose upper side passes through `top` (the turtle).
+- `tools/bark.mjs` and `tools/wood.mjs` make `bark_*`, `w_*` and `wood.bin` from Poly Haven downloads. In shots.mjs `specA..D`, `barkA/B`, `cedarN` show specimens.
 
 ## Look
 Ground truth is the winter photographs inside the atlas: bare grey-brown trees, tan grass, brown leaf litter, olive water, clear low sun. Muted colours, no painted look.
@@ -27,3 +33,6 @@ Animals (`a_*.webp`, `wildlife.bin`): skins baked from iNaturalist photographs r
 
 ## Animals
 `src/wildlife.js` draws them; `tools/wildlife/` builds them. Each bird is a set of lofts traced over a side-on photograph (`heron.py`, `kingfisher.py`, `turtle.py` on top of `body.py`): the photo is the skin, near the outline its detail is mirrored inward so nothing smears, and loose feathers are bent cards with baked filaments. Sources go in `work/src/<animal>_<photo id>.jpg` with a cut-out matte `work/heron_m.png`, `work/king_m.png` (`mattes.py`). Then `python3 heron.py work`, copy `work/a_heron.webp` to `assets/pack`, and `node tools/wildlife/pack.mjs work heron kingfisher turtle deer vulture sunfish minnow`. Fish and deer meshes are the sculpts of the first release (`sculpts.mjs`, from `animals.bin` in git history).
+Bark: Poly Haven "Bark Brown 02", "Bark Willow 02", "Chinese Hackberry Bark", "Chinese Cedar Bark" (regraded).
+Dead wood: Poly Haven "Dead Tree Trunk", "Dead Tree Trunk 02", "Root Cluster 01", "Tree Stump 01", "Dry Branches Medium 01" (decimated).
+Cedar sprays, oak leaves and mistletoe are drawn by the game itself.
