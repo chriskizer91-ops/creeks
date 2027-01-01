@@ -13,3 +13,7 @@ Ground truth is the winter photographs inside the atlas: bare grey-brown trees, 
 
 ## Asset credits (all CC0)
 Sky: Poly Haven "Autumn Field (Pure Sky)".
+Animals (`a_*.webp`, `wildlife.bin`): skins baked from iNaturalist photographs released CC0, photo ids 729941218 and 729941224 (great blue heron), 757703067 (belted kingfisher), 120834277 and 64270279 (red-eared slider): inaturalist.org/photos/<id>.
+
+## Animals
+`src/wildlife.js` draws them; `tools/wildlife/` builds them. Each bird is a set of lofts traced over a side-on photograph (`heron.py`, `kingfisher.py`, `turtle.py` on top of `body.py`): the photo is the skin, near the outline its detail is mirrored inward so nothing smears, and loose feathers are bent cards with baked filaments. Sources go in `work/src/<animal>_<photo id>.jpg` with a cut-out matte `work/heron_m.png`, `work/king_m.png` (`mattes.py`). Then `python3 heron.py work`, copy `work/a_heron.webp` to `assets/pack`, and `node tools/wildlife/pack.mjs work heron kingfisher turtle deer vulture sunfish minnow`. Fish and deer meshes are the sculpts of the first release (`sculpts.mjs`, from `animals.bin` in git history).

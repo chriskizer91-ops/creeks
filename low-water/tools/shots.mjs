@@ -12,6 +12,13 @@ export const VIEWS = {
   trees: "L.look(683.1*1.52,621.7*1.52,1.6,Math.atan2(683.1-697,621.7-666),.02)",
   meadow: "L.look(650*1.52,700*1.52,1.6,2.6,-.06)", woods: "L.look(742.2*1.52,676.9*1.52,1.5,1.1,-.12)",
   blind: "L.look(640*1.52,655*1.52,1.6,Math.atan2(640-628,655-640),-.02)", sunward: "L.creek(960,0,1.4,915,0,1.2)",
+  // the animals, close: orbit(find, distance, height, angle, fov)
+  heron3: "L.orbit(0,3,.9,1.1,28)", heronF: "L.orbit(0,6,1.3,.1,16)", heronB: "L.orbit(0,8,1.5,-1.9,14)", heronZ: "L.orbit(0,8,.7,-1.35,15)",
+  turtle1: "L.orbit(2,1.6,.75,1.5,26)", turtleB: "L.orbit(2,1.8,.9,-1.2,26)", turtleZ: "L.orbit(2,3,1,.8,16)",
+  king1: "L.orbit(3,1.7,.2,1.4,22)", kingB: "L.orbit(3,2,.3,-1.6,22)", kingZ: "L.orbit(3,1.1,.1,.5,20)",
+  fish: "L.creek(924.5,1.2,1.3,925.8,-.3,-.5);L.zoom(40)", fish2: "L.creek(683,2.5,1.2,683.5,0,-.3);L.zoom(32)",
+  deer: "L.look(648*1.52,700*1.52,1.6,Math.atan2(648-620,700-673),-.01);L.zoom(14)", deerW: "L.look(648*1.52,700*1.52,1.6,Math.atan2(648-620,700-673),-.01)",
+  vulture: "L.look(670*1.52,690*1.52,1.6,Math.atan2(670-682,690-668),.95);L.zoom(50)",
   flood: "L.stage(1.6);L.creek(922,0,1.5,966,0)", high: "L.look(880*1.52,760*1.52,28,2.2,-.35)", sky: "L.look(690*1.52,690*1.52,2,-1.2,.35)",
 };
 const [, , file, out, list = "title,heron", ...o] = process.argv;
