@@ -9,7 +9,7 @@ function carpet(m, g, n, rad, z0 = 0) {
   for (let i = 0; i < n; i++) {
     const p = disc(rad), a = R(0, TAU), L = R(0.05, 0.125) * (R() < 0.2 ? 1.25 : 1); p.z += z0; p.y = g(p) + R(0.004, 0.028);
     m.leaf(p, V(cos(a), R(-0.05, 0.16), sin(a)), V(R(-0.4, 0.4), 1, R(-0.4, 0.4)), L, L * R(0.4, 0.62), pick([0, 2, 3, 8, 11, 12, 14]), tint(pick(BROWN), 0.18),
-      { curl: R(-0.5, 1.1), hook: R() < 0.3 ? R(0, 2.5) : 0, fold: R(-0.3, 1), twist: R(-0.7, 0.7), wave: R(0, 0.5), ny: 6, nx: 4, ao: R(0.55, 1), sway: 0, thin: 0.35 });
+      { curl: R(-0.5, 1.1), hook: R() < 0.3 ? R(0, 2.5) : 0, fold: R(-0.3, 1), twist: R(-0.7, 0.7), wave: R(0, 0.5), ny: 4, nx: 3, ao: R(0.5, 1), sway: 0, thin: 0.35 });
   }
   for (let i = 0; i < n / 14; i++) {
     const p = disc(rad), a = R(0, TAU), L = R(0.2, 0.7); p.z += z0;
@@ -19,18 +19,18 @@ function carpet(m, g, n, rad, z0 = 0) {
 }
 
 function burhead(m, g) {
-  carpet(m, g, 950, 1.9, 0.15);
+  carpet(m, g, 1750, 1.8, 0.15);
   const LEAF = [0.45, 0.5, 0.225], OLD = [0.6, 0.54, 0.26], bur = (p, r, n) => {
     const S = 10, T = 7, c = tint([0.56, 0.62, 0.27]);
     for (let j = 0; j <= T; j++) for (let k = 0; k <= S; k++) {
       const a = (k / S) * TAU, b = (j / T) * PI, d = V(cos(a) * sin(b), cos(b), sin(a) * sin(b));
-      m.v(p.clone().addScaledVector(d, r * 0.84), d, mixc(c, [0.2, 0.24, 0.07], 0.3), 1, 0.234, 0.1, p.y, 0.3);
+      m.v(p.clone().addScaledVector(d, r * 0.84), d, mixc(c, [0.3, 0.34, 0.1], 0.25), 1, 0.234, 0.1, p.y, 0.3);
       if (j && k) { const e = m.p.length / 3 - 1, w = S + 1; m.i.push(e - w - 1, e - w, e, e - w - 1, e, e - 1); }
     }
     for (let i = 0; i < n; i++) {
       const y = 1 - (2 * (i + 0.5)) / n, q = Math.sqrt(1 - y * y), d = V(cos(i * 2.4) * q, y, sin(i * 2.4) * q), s = d.clone().cross(V(0.3, 0.8, 0.5)).normalize();
       const b = p.clone().addScaledVector(d, r * 0.8), t = p.clone().addScaledVector(d, r * 1.24).addScaledVector(UP, r * 0.1);
-      for (const u of [s, s.clone().cross(d)]) m.ribbon([b, b.clone().lerp(t, 0.45), t], (w) => r * 0.17 * (1 - w * 0.93), () => u, (w) => mixc(c, [0.68, 0.7, 0.36], w), { thin: 0.5, ao: () => 1, round: 0.8 });
+      for (const u of [s, s.clone().cross(d)]) m.ribbon([b, b.clone().lerp(t, 0.45), t], (w) => r * 0.17 * (1 - w * 0.93), () => u, (w) => mixc(c, [0.62, 0.66, 0.34], w), { thin: 0.5, ao: () => 1, round: 0.8 });
     }
   };
   const leaf = (base, a, L, up, old) => {
@@ -58,7 +58,7 @@ function burhead(m, g) {
 }
 
 function sedge(m, g) {
-  carpet(m, g, 900, 2, 0.2);
+  carpet(m, g, 1700, 1.9, 0.2);
   for (const [x, z, n, s] of [[0, 0, 74, 1], [0.62, 0.52, 46, 0.85], [-0.78, 0.38, 42, 0.8], [0.2, 1.15, 34, 0.75]]) {
     const o = V(x, 0, z); o.y = g(o) - 0.01;
     for (let i = 0; i < n; i++) {
@@ -82,7 +82,7 @@ function sedge(m, g) {
 }
 
 function aster(m, g) {
-  carpet(m, g, 210, 1.7, 0.1);
+  carpet(m, g, 330, 1.7, 0.1);
   // broad fallen straw across the patch
   for (let i = 0; i < 46; i++) { const p = disc(1.5); p.y = g(p) + 0.012; m.blade(p, R(0, TAU), { len: R(0.35, 1), th: R(1.25, 1.5), droop: R(0, 0.25), w: R(0.002, 0.0075), seg: 9, curl: R(-0.8, 0.8), twist: R(-2, 2), col: tint(pick([C.straw, C.pale, C.pale, C.grey])), ao: () => 0.85, sway: 0 }); }
   const flower = (p, n, r, age) => {
@@ -99,7 +99,7 @@ function aster(m, g) {
     }
     for (let i = 0; i < 16; i++) { const g0 = (i / 16) * TAU; m.ribbon([at(g0, 0.001, -0.006), at(g0, 0.0036, -0.003), at(g0, 0.0052, 0.0006)], (t) => 0.0009 * (1.2 - t), (t, T) => T.clone().cross(n).normalize(), () => tint([0.34, 0.42, 0.18]), { ao: () => 0.8 }); }
   };
-  const GR = [0.31, 0.43, 0.16];
+  const GR = [0.37, 0.44, 0.2];
   for (const [x, z, a, L, n] of [[0, 0, -1.25, 0.46, 4], [0.1, 0.05, -2.4, 0.38, 3], [-0.07, 0.06, 2.7, 0.33, 1], [0.05, 0.1, 0.5, 0.36, 1], [-0.62, 0.55, 1.2, 0.33, 1], [0.66, 0.42, -0.9, 0.36, 1]]) {
     const o = V(x, 0, z); o.y = g(o) - 0.01;
     const c = mixc(C.brown, C.dark, R(0.1, 0.5)), at = (t) => o.clone().add(V(cos(a) * L * 0.62 * t ** 1.3, L * (0.95 * t - 0.25 * t * t), sin(a) * L * 0.62 * t ** 1.3)).add(V(0.012 * sin(t * 9), 0, 0.012 * cos(t * 7)));

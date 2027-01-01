@@ -90,7 +90,7 @@ void main(){
  vec4 L=layAt(root);
  float d=distance(vec3(root.x,L.r,root.y),eye);
  vec3 z=zone(root,L);
- float grow=lod.w-lod.z<.1?step(d+h.z,lod.w):(1.-smoothstep(lod.z,lod.w,d+h.z*3.))*step(lod.x,d+h.z);
+ float grow=(1.-smoothstep(lod.z,lod.w,d+h.z*1.5))*(lod.x>0.?smoothstep(lod.x,lod.y,d+h.z*1.5):1.);
  if(fract(h.z*7.31)>L.b*z.z||grow<.02||mirroring>.5){gl_Position=vec4(2.,2.,2.,1.);return;}
  float can=L.g*mix(.65,1.2,z.z)*mix(.75,1.3,h.z),gy=L.r-.02;
  vec2 slope=vec2(layAt(root+vec2(${AE},0.)).r-L.r,layAt(root+vec2(0.,${AE})).r-L.r)/${AE};
@@ -134,7 +134,7 @@ void main(){
 #else
  wp=vec3(root.x+p.x,gy+dot(slope,p.xz)+p.y,root.y+p.z);
  wp=wind(wp,p.y*p.y*.35,a.x);
- vL.y=vsun(wp)*mix(.28,1.,smoothstep(.02,.8,up+.25*(fract(a.z*31.)-.5)));
+ vL.y=vsun(wp)*mix(.42,1.,smoothstep(.02,.7,up+.25*(fract(a.z*31.)-.5)));
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
 #endif
 }`;
@@ -153,8 +153,7 @@ void main(){
  float d=distance(vec3(root.x,L.r,root.y),eye);
  vec3 z=zone(root,L);
  float grow=smoothstep(lod.x,lod.y,d+h.z*2.)*(1.-smoothstep(lod.z,lod.w,d+fract(h.z*5.3)*(lod.w-lod.z)*.8));
- if(lod.w<20.&&lod.x<-1.&&lod.y<0.)grow=step(d+h.z*3.,lod.w);
- else if(lod.x>10.&&lod.x<20.)grow=step(19.,d+h.z*3.)*(1.-smoothstep(lod.z,lod.w,d+h.z*3.));
+ if(mirroring>.5&&lod.x<20.)grow=max(grow,step(lod.x,d)*step(d,lod.z));
  #ifdef MAT
  L.b*=L.b*1.15;
 #endif
@@ -186,7 +185,7 @@ void main(){
  vL=vec3(mix(.3,1.,smoothstep(0.,.85,up)),0.,ty>.5&&ty<1.5?.75:.5);
  vL.y=vsun(wp+vec3(0.,.05,0.))*mix(.28,1.,smoothstep(.02,.8,up));
 #ifdef MAT
- vN=normalize(vec3(0.,1.,0.)+fw*.3);vL.x=.5;vL.y=vsun(wp+vec3(0.,.05,0.))*.6;vCol*=g.x<z.x?vec3(.75,.85,.6):vec3(.98);
+ vN=normalize(vec3(0.,1.,0.)+fw*.3);vL.x=.66;vL.y=vsun(wp+vec3(0.,.05,0.))*.9;vCol*=g.x<z.x?vec3(.75,.85,.6):vec3(.98);
 #endif
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
 }`;
@@ -208,9 +207,11 @@ uniform mat4 bakeM;
 void main(){
  vec3 p=position,n=normal,tone=vec3(.5);float ph=0.;
 #if defined(TOROID)
+ // always sown in 6 m cells, so that a plant keeps its place when the far tiles take over
  int id=gl_InstanceID;vec2 org=modelMatrix[3].xz;
- ivec2 tc=ivec2(floor(org/tile+.5))+ivec2(int(sow.w),29);vec3 h=rnd(tc,id,0);tone=rnd(tc,id,1);
- vec2 root=org+h.xy*tile;vec4 L=layAt(root);
+ if(tile>7.){org+=vec2(float(id&1),float((id>>1)&1))*6.;id>>=2;}
+ ivec2 tc=ivec2(floor(org/6.+.5))+ivec2(int(sow.w),29);vec3 h=rnd(tc,id,0);tone=rnd(tc,id,1);
+ vec2 root=org+h.xy*6.;vec4 L=layAt(root);
  float d=distance(vec3(root.x,L.r,root.y),eye)+(tone.z-.5)*3.;
  float want=sow.x*smoothstep(sow.y,sow.z,vn(root*.14+sow.w)*.6+vn(root*.5+sow.w)*.4)*smoothstep(.13,.24,L.g)*L.b;
  if(h.z>want||d<(mirroring>.5?0.:lod.x)||d>lod.w){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -547,7 +548,7 @@ function layMap(rt, shade, finds) {
       if (abs(fx) < 36.5 && fz > -37 && fz < 43) d = 0;
       const k = ss(6, 9, h); tall = mix(tall, 0.13 + 0.05 * n, k); green = mix(green, 0.5, k * 0.7);
     }
-    for (const f of finds) { const q = Math.hypot((x - f[0]) * AE, (z - f[1]) * AE - 1.2); if (q < 6) { const k = 1 - ss(2.2, 6, q); d *= mix(1, f[2], k); tall *= mix(1, f[3], k); } }
+    for (const f of finds) { const q = Math.hypot((x - f[0]) * AE, (z - f[1]) * AE - 1.2); if (q < 5) { const k = 1 - ss(2, 5, q); d *= mix(1, f[2], k); tall *= mix(1, f[3], k); } }
     out[o + 1] = q8(tall); out[o + 2] = q8(d); out[o + 3] = q8(green);
   }
   const t = new ye.DataTexture(out, W, H, ye.RGBAFormat, ye.HalfFloatType);
@@ -642,7 +643,7 @@ export function makePlants({ St, scene, renderer, rt, height, shade, mobile }) {
   function family(name) {
     const k = ALIAS[name], low = !BAKED.includes(k), near = mobile ? 0.7 : 1;
     const box = (g, m, n) => { const b = new ye.InstancedMesh(g, m, n); b.frustumCulled = !1; b.count = 0; b.userData.track = k; b.instanceMatrix.setUsage(ye.DynamicDrawUsage); scene.add(b); return b; };
-    const f = [{ d2: (4.5 * near) ** 2, batch: [box(geo(k, 1), solid, 420)] }, { d2: ((low ? 24 : 14) * near) ** 2, batch: [box(geo(k, 0), solid, 900)] }];
+    const f = [{ d2: (4 * near) ** 2, batch: [box(geo(k, 1), solid, 420)] }, { d2: ((low ? 24 : 12) * near) ** 2, batch: [box(geo(k, 0), solid, 900)] }];
     if (!low) f.push({ d2: 47 ** 2, batch: [box(cardKind(k), flat, 1600)] });
     return f;
   }
@@ -666,46 +667,47 @@ export function makePlants({ St, scene, renderer, rt, height, shade, mobile }) {
   function ring(g, m, size, from, to, layer) {
     const n = Math.ceil((to * 2) / size) + 1, r = size * 0.71 + 0.7, t = [];
     g.boundingSphere = new ye.Sphere(V(size / 2, 0.4, size / 2), r);
-    for (let i = 0; i < n * n; i++) { const o = new ye.Mesh(g, m); o.layers.set(layer); o.userData.track = 'grass ' + to; o.visible = !1; scene.add(o); t.push(o); }
+    for (let i = 0; i < n * n; i++) { const o = new ye.Mesh(g, m); o.layers.set(layer); o.userData.track = 'grass ' + to; o.visible = o.matrixAutoUpdate = !1; scene.add(o); t.push(o); }
     rings.push({ n, size, from, to, t, r: size * 0.71 });
   }
   const lodU = (a, b, c, d, tile, o) => ({ lod: { value: new ye.Vector4(a, b, c, d) }, tile: { value: tile }, ...o });
   const k = mobile ? 0.55 : 1;
   {
-    for (const [b, seg, from, to, size, M] of [[22, 4, 0, 5.5, 1.5, 7], [10, 3, 5.5, 11, 2, 9]]) {
+    for (const [b, seg, from, to, size, M] of [[19, 4, 0, 5.8, 1.5, 7], [9, 3, 4.3, 11, 2, 9]]) {
       const g = bladeGeo(b, seg); g.instanceCount = floor(M * M * k);
-      ring(g, mat(VS(bladeV(seg, M)), FS, {}, lodU(from, from, to > 9 ? 7 : to, to, size)), size, from, to, 1);
+      ring(g, mat(VS(bladeV(seg, M)), FS, {}, lodU(from, from + 1.5, to > 9 ? 7.5 : 4.3, to, size)), size, from ? 2.5 : 0, to, 1);
     }
     const M0 = 16, e = cardGeo(1, 1); e.instanceCount = floor(M0 * M0 * k);
     ring(e, mat(VS(cardV(M0)), FS, { CARD: 1, MAT: 1 }, lodU(-3, -2, 9, 18, 4, { card: { value: new ye.Vector2(1, 2) }, ...pics(grassPic) }), a2c), 4, 0, 18, 1);
-    for (const [quads, rows, from, to, size, M, w] of [[3, 2, 0, 19, 6, 18, 1], [2, 1, 19, 38, 10, 27, 1.25]]) {
+    for (const [quads, rows, from, to, size, M, w] of [[3, 2, 0, 20, 6, 18, 1], [2, 1, 17, 38, 10, 27, 1.25]]) {
       const g = cardGeo(quads, rows); g.instanceCount = floor(M * M * k);
-      ring(g, mat(VS(cardV(M)), FS, { CARD: 1 }, lodU(from - 3, from - 2.9, to > 20 ? 31 : to, to, size, { card: { value: new ye.Vector2(w, 1 / quads) }, ...pics(grassPic) }), a2c), size, from ? from - 3 : 0, to, 2);
+      ring(g, mat(VS(cardV(M)), FS, { CARD: 1 }, lodU(from || -3, from ? 20 : -2, to > 20 ? 31 : 17, to, size, { card: { value: new ye.Vector2(w, 1 / quads) }, ...pics(grassPic) }), a2c), size, from, to, 2);
     }
     const M3 = 36, f = cardGeo(2, 1); f.instanceCount = floor(M3 * M3 * k);
     ring(f, mat(VS(cardV(M3)), FS, { CARD: 1 }, lodU(27, 34, 55, 95, 32, { card: { value: new ye.Vector2(1.9, 0.5) }, ...pics(grassPic) }), a2c), 32, 27, 95, 2);
   }
   // standing dead plants scattered through the grass: [kind, per tile, zone from, to, number]
-  for (const [kind, n, a, b, s] of [["bunchgrass", 32, 0.38, 0.62, 3], ["forb", 12, 0.42, 0.7, 17], ["aster", 14, 0.4, 0.72, 41]]) {
+  for (const [kind, n, a, b, s] of [["bunchgrass", 32, 0.38, 0.62, 3], ["forb", 12, 0.42, 0.7, 17], ["aster", 12, 0.4, 0.72, 41]]) {
     const sow = { sow: { value: new ye.Vector4(1, a, b, s) } }, put = (src, def, n, size, from, to, extra, fade) => {
-      const g = new ye.InstancedBufferGeometry(); for (const q in src.attributes) g.setAttribute(q, src.attributes[q]); g.setIndex(src.index); g.instanceCount = floor(n * k);
+      const g = new ye.InstancedBufferGeometry(); for (const q in src.attributes) g.setAttribute(q, src.attributes[q]); g.setIndex(src.index); g.instanceCount = floor((n / 4) * k) * (size > 7 ? 4 : 1);
       const u = lodU(from, from, fade, to, size, { ...sow, ...extra });
       ring(g, withDepth(mat(VS(KIND_V), FS, { TOROID: 1, ...def }, u, a2c), KIND_V, { TOROID: 1, ...def }, u), size, from, to, 0);
     };
-    put(geo(kind, 1), {}, n / 4, 6, 0, 7, {}, 7);
-    put(geo(kind, 0), {}, n / 4, 6, 7, 18, {}, 18);
+    put(geo(kind, 1), {}, n, 6, 0, 7, {}, 7);
+    put(geo(kind, 0), {}, n, 6, 7, 18, {}, 18);
     put(cardKind(kind), { CARD: 1 }, n, 12, 18, 62, pics(kindPic), 50);
   }
 
   const E = U.eye.value;
   function update(x, y, z) {
     E.set(x, y, z);
+    const up = max(0, y - height(x, z));
     for (const g of rings) {
       const { n, size } = g, bx = floor(x / size) - ((n - 1) >> 1), bz = floor(z / size) - ((n - 1) >> 1);
       for (let j = 0, q = 0; j < n; j++) for (let i = 0; i < n; i++, q++) {
         const tx = bx + ((((i - bx) % n) + n) % n), tz = bz + ((((j - bz) % n) + n) % n), o = g.t[q], cx = (tx + 0.5) * size, cz = (tz + 0.5) * size, d = Math.hypot(cx - x, cz - z);
-        o.visible = d - g.r < g.to && d + g.r > g.from && cz > 410;
-        if (o.userData.x !== tx || o.userData.z !== tz) { o.userData.x = tx; o.userData.z = tz; o.position.set(tx * size, height(cx, cz), tz * size); }
+        o.visible = Math.hypot(max(0, d - g.r), up) < g.to && d + g.r > g.from && cz > 410;
+        if (o.userData.x !== tx || o.userData.z !== tz) { o.userData.x = tx; o.userData.z = tz; o.position.set(tx * size, height(cx, cz), tz * size); o.updateMatrix(); o.matrixWorldNeedsUpdate = !0; }
       }
     }
   }
