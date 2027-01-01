@@ -2,8 +2,11 @@ import * as ye from "three";
 import "./audio.js";
 import { makeTrees } from "./trees.js";
 import { plantWoods } from "./woods.js";
+import { bakeFar, farTrees } from "./far.js";
+import { makeGale } from "./reservoir.js";
+import { rng } from "./grow.js";
 import { makeWood } from "./wood.js";
-import { SHADOW as Zn, LIGHT as xn, Camera, stdMat, sunDir, lightUniforms, passingClouds } from "./light.js";
+import { SHADOW as Zn, LIGHT as xn, Camera, stdMat, sunDir, lightUniforms, passingClouds, gustAt } from "./light.js";
 import { initHeights, groundY, buildGround, updateGround } from "./ground.js";
 import { buildStones, updateStones } from "./stones.js";
 import { initWater } from "./water.js";
@@ -5025,7 +5028,7 @@ function Qt(i, e = 0, t = 0) {
   return Ue(n, t, a);
 }
 var At = new Sr(),
-  je = new Ft(65, 1.8, 0.065, 2e3),
+  je = new Ft(65, 1.8, 0.065, 9e3),
   M1 = sunDir.clone(),
   St = {
     time: { value: 0 },
@@ -5317,7 +5320,8 @@ uniform float sunGate;
 vec3 sky(vec3 dir){
  vec3 c=skyLod(dir,0.);float s=max(dot(dir,sun),0.);
  c+=vec3(1.,.95,.86)*sunGate*(9.*smoothstep(.99982,.99996,s)+1.5*pow(s,2600.)+.35*pow(s,110.));
- return mix(c,hazeColor(dot(normalize(vec3(dir.x,0.,dir.z)),sun)),1.-smoothstep(-.005,.045,dir.y));
+ float up=highUp();vec3 flatDir=normalize(vec3(dir.x,0.,dir.z));
+ return mix(c,mix(hazeColor(dot(flatDir,sun)),horizonColor(flatDir),up),1.-smoothstep(-.005,mix(.045,.06,up),dir.y));
 }`;
 function Pm() {
   let i = hn(
@@ -6768,7 +6772,9 @@ var c2 = [
   [742.241, 676.871],
   [671.139, 741.315],
 ].map(([i, e]) => [i * ae, e * ae]);
+var gale;
 function f2(i) {
+  let mobile = matchMedia("(pointer:coarse)").matches, land = bakeFar(B1, mobile);
   Trees = makeTrees({ St, scene: At, renderer: B1, camera: je, tex: qa, mobile: matchMedia("(pointer:coarse)").matches });
   At.userData.trees = Trees;
   Wood = makeWood({ St, scene: At, tex: qa, bytes: T1["wood.bin"], decoder: qi, ground: Mt });
@@ -6844,7 +6850,9 @@ function f2(i) {
   buildStones(At, St, { along: An, rt, bin: T1["stones.bin"] });
   _m = 2865671870; // as above
   s2(Ya);
-  plantWoods({ T: Trees, add: (k, x, z, h, sink) => Ya(k, x, z, h, ze(0, jt), sink), along: An, rt, cell: ae, ground: Mt, trees: i, spots: c2 });
+  plantWoods({ T: Trees, add: (k, x, z, h, sink) => Ya(k, x, z, h, ze(0, jt), sink), along: An, rt, cell: ae, ground: Mt, trees: i, spots: c2, canopy: land.canopy });
+  farTrees(Trees, Mt, rng(4711));
+  gale = makeGale({ St, scene: At, ground: Mt, mobile });
   Trees.finish();
 }
 function p2(i, e, t, n) {
@@ -6929,7 +6937,7 @@ var m2 = -999,
   lensSeen = 0,
   x2 = 0;
 function S2(i, e, t = !1) {
-  updateGround(i, e);
+  updateGround(i, e, ut.y > 8);
   updateStones(i, e, je.rotation.y, t);
   let n = je.rotation.y;
   if (ln(m2 - i, g2 - e) < 2.4 && v2 === t && mt(x2 - n) < 0.175 && lensSeen === je.fov) return;
@@ -7853,14 +7861,18 @@ function Q6() {
 function Du() {
   _e("book").innerHTML = Rn("book") + " " + $i() + " / " + Nt.length;
 }
-// strong wind on the dam crest pushes at the camera (the sound of it is left out on purpose)
-var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-function buffet() {
-  let g = still || Pa ? 0 : Ln(12, 20, Mt($t, en)), a = Za;
+// Gusts on the dam crest lean on whoever stands there: each front pushes the view over, holds it, and lets it swing back
+// (the sound of it is left out on purpose)
+var still = matchMedia("(prefers-reduced-motion: reduce)").matches, push = 0, pushV = 0;
+function buffet(e) {
+  let g = still || Pa ? 0 : Ln(12, 20, Mt($t, en)), a = Za, want = g * gustAt($t, en, a);
+  // a person braced against the wind: a soft spring, a little under-damped
+  ((pushV += ((want - push) * 16 - pushV * 5.2) * e), (push += pushV * e));
+  let along = st(kn), lat = Je(kn), q = push * (0.5 + 0.5 * push);
   je.rotation.set(
-    ea + g * 0.0032 * (Je(a * 2.3) * Je(a * 0.71) + 0.4 * Je(a * 7.1)),
-    kn + g * 0.0042 * (Je(a * 1.7 + 1) * Je(a * 0.53) + 0.35 * Je(a * 6.3)),
-    g * 0.0035 * Je(a * 1.1) * Je(a * 0.37 + 1),
+    ea + along * 0.02 * push + 0.0011 * q * (Je(a * 9.1) + 0.6 * Je(a * 14.3 + 1)),
+    kn + lat * 0.016 * push + 0.0014 * q * (Je(a * 7.3 + 2) + 0.5 * Je(a * 12.7)),
+    lat * 0.02 * push + 0.0009 * q * Je(a * 8.2 + 4),
     "YXZ",
   );
 }
@@ -7896,10 +7908,11 @@ function L1(i) {
     Om(Ht.speed),
     Z6(e),
     jm(Za, Ht.y, !$a && !Pa && (Yi || Cn.size), e),
-    buffet(),
-    (St.far.value = ut.y > 22 ? 0.235 : 1),
+    buffet(e),
+    (St.far.value = Tt(1, 0.235, Ln(8, 15, ut.y))),
     S2(ut.x, ut.z, ut.y > 23),
     plants.update(ut.x, ut.y, ut.z),
+    gale.update(ut.x, ut.y, ut.z),
     R1(Za, Ht.y),
     F2(Za, Ht.y, je),
     Fm(B1, Zi, Qi, Ht.y, tr || ku % 2 === 0 || (resStep > 0.95 && Ua && !!(ha || $a || Cn.size || Yi))),
@@ -8395,7 +8408,8 @@ if (location.hash.startsWith("#lw"))
     // the pose and zoom used for "stand where this was photographed", looking south
     find(x, z, pitch, zoom) { (H2(x, z, x, z + 10, pitch, 1.48, zoom), uo()); },
     hold: !0, // no free-running loop: call step() for each frame, or run() to let it play
-    step(n = 1) { for (let k = 0; k < n; k++) L1(O1 + 33); },
+    step(n = 1, ms = 33) { for (let k = 0; k < n; k++) L1(O1 + ms); },
+    later(s) { Za += s; }, // let s seconds pass unseen
     run() { this.hold && ((this.hold = !1), requestAnimationFrame(L1)); },
     png() { return _e("game").toDataURL("image/png"); },
   };

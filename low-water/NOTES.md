@@ -21,7 +21,15 @@ A walkable 3D creek (Waxahachie Creek / Buffalo Creek Wetland, Texas) on New Yea
 - `tools/bark.mjs` and `tools/wood.mjs` make `bark_*`, `w_*` and `wood.bin` from Poly Haven downloads. In shots.mjs `specA..D`, `barkA/B`, `cedarN` show specimens.
 
 ## Look
-Ground truth is the winter photographs inside the atlas: bare grey-brown trees, tan grass, brown leaf litter, olive water, broken white cloud with blue gaps and a veiled sun that comes and goes (`passingClouds()`), as it was on the morning of January 1, 2027. Muted colours, no painted look. The dam crest is windy: you see it (`wind()` in plants, `buffet()`), you never hear it, because synthetic wind sounds like static (`mix.wind = 0`).
+Ground truth is the winter photographs inside the atlas: bare grey-brown trees, tan grass, brown leaf litter, olive water, broken white cloud with blue gaps and a veiled sun that comes and goes (`passingClouds()`), as it was on the morning of January 1, 2027. Muted colours, no painted look. The dam crest is windy: you see it, you never hear it, because synthetic wind sounds like static (`mix.wind = 0`).
+
+## Wind, lake and the view from above
+- One wind, from Bardwell Lake over the crest (`WIND`, towards +z). `gustAt(p, t)` in `src/light.js` exists in GLSL (`GUST`) and JS: the same gust fronts bend the grass (`wind()`, `laid()` in plants), lighten the turf bands in the ground shader, lift leaves and spray, ruffle the lake and push the camera (`buffet()`, a damped spring).
+- Cloud shadows: `cloudLit()` inside `sunshade` and `sunFarShade`. It is the curve of `passingClouds()` shifted in time by the distance upwind, relative to the light at the viewer, so values above 1 mean "sunlit over there while it is veiled here".
+- `src/reservoir.js`: Bardwell Lake's own shader (chop tile with crest height in the 4th channel, whitecaps, windrows, swash) and `makeGale()` (spray on the riprap, leaves, straw and down over the crest; two draw calls, nothing uploaded per frame). It mirrors only the sky, so the dam views save the mirrored scene pass.
+- `src/far.js`: everything outside the 1519 x 1701 m terrain grid. `bakeFar()` paints fields, hedgerows, woods and the lake's far shores into a colour and a height texture at start-up; `landY()` and the fragment shader in ground.js blend into it, `farTrees()` stands real trees on the nearest woods. Ground levels 8 to 10 reach 7 km and are drawn only above y = 8.
+- Haze from high places fades into `horizonColor()` (fitted to the sky picture just over the horizon); in the creek bottom it is as before.
+- `__lw.later(s)` skips time. Views `crest crestW lakeN lakeT slopeG rip ridgeT p08T aerial aerialN` look at all this.
 
 ## Grass and understory (`src/plants.js`, `src/finds.js`)
 - `makePlants()` builds the `lay` map (ground height, grass height, density, greenness per terrain cell) and the rings of tiles that follow the walker: blades, fallen mat, cards, scattered dead plants. All placement is hashed from the tile number in the vertex shader. To clear or thin the grass somewhere, change `layMap()`.

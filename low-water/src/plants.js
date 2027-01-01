@@ -5,7 +5,7 @@
 //   0-12 m single blades, 10-36 m crossed cards, 30-95 m wide cards. The cards are pictures of the blades, taken at start-up.
 // Kinds: small meshes built here (sedge, bluestem, cattail...), drawn with the same shader.
 import * as ye from "three";
-import { SHADOW, LIGHT } from "./light.js";
+import { SHADOW, LIGHT, GUST } from "./light.js";
 
 const AE = 1.52, TAU = Math.PI * 2, W = 1000, H = 1120;
 const { sin, cos, min, max, abs, floor, sqrt, PI } = Math;
@@ -54,15 +54,19 @@ vec3 zone(vec2 p,vec4 L){
  return vec3(clamp(L.a*1.7*smoothstep(.3,.78,a*.6+b*.4),0.,.9),smoothstep(.52,.8,vn(p*.12+50.)*.65+b*.35)*.85,mix(.35,1.3,c*.55+b*.45));
 }
 `;
-const WIND = `
-vec3 wind(vec3 p,float k,float ph){
- float g=.5+.5*sin(p.x*.21+time*.74)*sin(p.z*.36+time),f=sin(time*2.3+ph*6.28+p.z*1.7);
- p.x+=(g*.7+f*.3*(.3+g))*k;p.z+=(g*.35+f*.2)*k;
- // up on the dam the grass is laid over and flogged, gusts run across it in waves
- float gale=smoothstep(9.,18.,p.y);
- if(gale>0.){float r=.5+.5*sin(dot(p.xz,vec2(.13,.31))-time*3.1+1.4*sin(p.x*.05+time*.4)),q=sin(time*11.+ph*40.+p.x*3.);
-  float m=gale*k*(1.1+1.9*r+.35*q);p.x+=m*.45;p.z+=m*.9;p.y-=m*(.35+.25*r);}
+// k = reach of the quiet sway in metres, h = height over the root in metres
+const WIND = GUST + `
+float galeAt(float y){return smoothstep(9.,18.,y);}
+vec3 wind(vec3 p,float k,float ph,float h){
+ float g=.5+.5*sin(p.x*.21+time*.74)*sin(p.z*.36+time),f=sin(time*2.3+ph*6.28+p.z*1.7),gale=galeAt(p.y);
+ p.x+=(g*.7+f*.3*(.3+g))*k*(1.-gale);p.z+=(g*.35+f*.2)*k*(1.-gale);
+ // up on the dam the grass is laid over and flogged; the fronts of the gusts run across it
+ if(gale>0.){
+  float s=gustAt(p.xz,time),q=sin(time*(10.+6.*ph)+ph*40.+p.x*2.),b=gale*(.30+.84*s+(.04+.15*s)*q),c=.24*sin(ph*50.)+.1*sin(time*(4.+3.*ph)+ph*9.);
+  p+=h*vec3(sin(b)*(.22+c),cos(b)-1.,sin(b)*.97);}
  return p;}
+// pale undersides and sheen of laid grass
+float laid(vec3 p){float g=galeAt(p.y);return g>0.?1.+g*.42*(gustAt(p.xz,time)-.42):1.;}
 `;
 // colour of one blade: k picks the sort, t runs from root to tip
 const PAL = `
@@ -138,7 +142,7 @@ void main(){
  gl_Position=bakeZone.w>.5?vec4(wp.x/.5,wp.z/.25,-wp.y*3.,1.):vec4(wp.x/.5,wp.y/.25-1.,-wp.z,1.);
 #else
  wp=vec3(root.x+p.x,gy+dot(slope,p.xz)+p.y,root.y+p.z);
- wp=wind(wp,p.y*p.y*.35,a.x);
+ vCol*=laid(wp);wp=wind(wp,p.y*p.y*.35,a.x,p.y);
  vL.y=vsun(wp)*mix(.42,1.,smoothstep(.02,.7,up+.25*(fract(a.z*31.)-.5)));
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
 #endif
@@ -177,7 +181,7 @@ void main(){
  p.y-=.03+d*.0006;
 #endif
  wp=vec3(root.x+p.x,L.r+dot(slope,p.xz)+p.y,root.y+p.z);
- wp=wind(wp,t*t*.25*s*.2,h.x);
+ float lay1=laid(wp);wp=wind(wp,t*t*.25*s*.2,h.x,t*.42*s*grow);
  float ty=g.x<z.x?1.:fract(g.x*5.7)<z.y?2.:0.;
  float cl=floor(g.z*3.99);
 #ifdef MAT
@@ -185,7 +189,7 @@ void main(){
 #endif
  vUv2=vec2((cl+.5+.495*position.z*(g.y>.5?1.:-1.))*.25,(ty+.012+.94*t)*.25);
  vT=ax*(g.y>.5?1.:-1.);vN=fw;
- vCol=vec3(mix(.84,1.16,h.x));
+ vCol=vec3(mix(.84,1.16,h.x))*lay1;
  float up=t*.5*s/max(can,.05);
  vL=vec3(mix(.3,1.,smoothstep(0.,.85,up)),0.,ty>.5&&ty<1.5?.75:.5);
  vL.y=vsun(wp+vec3(0.,.05,0.))*mix(.28,1.,smoothstep(.02,.8,up));
@@ -231,7 +235,7 @@ void main(){
  vN=n;vT=normalize(vec3(n.z,0.,-n.x)+vec3(1e-4,0.,0.));
  vCol=color.rgb*mix(.84,1.14,tone.y)*mix(vec3(1.),mix(vec3(.94,1.,1.06),vec3(1.05,1.,.9),tone.z),.8);
  vUv2=uv;vL=vec3(color.a,1.,aux.y);
- wp=wind(wp,aux.x*aux.x*.05,ph+aux.y);
+ wp=wind(wp,aux.x*aux.x*.05,ph+aux.y,max(aux.x,0.)*.62);
 #ifdef BAKE
  gl_Position=bakeM*vec4(wp,1.);
 #else

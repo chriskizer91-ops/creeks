@@ -44,6 +44,10 @@ vec3 wind(vec3 p,float k){
  return p;
  #else
  float a=sin(time*.8+p.x*.11+p.z*.16)+.5*sin(time*1.37+p.x*.23-p.z*.19),b=sin(time*2.9+p.x*1.7+p.y*1.3+p.z*1.1+turn.w*9.);
+ // trees and brush on the dam lean with the gusts and thrash
+ float gale=smoothstep(14.,20.,place.y);
+ if(gale>0.){float w=dot(place.xz,vec2(.22,.975))*.16-time*1.45,s=.5+.5*sin(w),q=sin(time*5.3+p.x*1.1+p.y*.9+turn.w*20.)*sin(time*2.1+turn.w*9.);
+  p+=vec3(.24,-.16,.95)*gale*k*(.06+.13*s*s+.05*q)*min(k,1.6);}
  return p+vec3(.8,-.12,.55)*k*k*(.022*a+.008*b);
  #endif
 }`;
