@@ -597,11 +597,15 @@ export function makePlants({ St, scene, renderer, rt, height, shade, mobile }) {
   // --- pictures of the blades and of the kinds, for the cards
   const target = (w, h) => new ye.WebGLRenderTarget(w, h, { samples: 4, generateMipmaps: !0, minFilter: ye.LinearMipmapLinearFilter, anisotropy: 4 });
   const camera = new ye.Camera(), stage = new ye.Scene();
+  const redo = []; // draws the pictures again after the graphics context was lost
   function picture(w, h, draw) {
-    const C2 = target(w, h), N2 = target(w, h), old = [renderer.autoClear, renderer.getClearAlpha(), renderer.getClearColor(new ye.Color())];
+    const C2 = target(w, h), N2 = target(w, h), go = () => {
+    const old = [renderer.autoClear, renderer.getClearAlpha(), renderer.getClearColor(new ye.Color())];
     renderer.autoClear = !1; renderer.setClearColor(0, 0);
     [C2, N2].forEach((t, k) => { t.scissorTest = !1; renderer.setRenderTarget(t); t.viewport.set(0, 0, w, h); renderer.setRenderTarget(t); renderer.clear(); draw(t, k); t.viewport.set(0, 0, w, h); });
     renderer.setRenderTarget(null); renderer.autoClear = old[0]; renderer.setClearColor(old[2], old[1]);
+    };
+    go(); redo.push(go);
     return [C2.texture, N2.texture];
   }
   const shoot = (t, x, y, w, h, mesh) => { t.viewport.set(x, y, w, h); renderer.setRenderTarget(t); stage.add(mesh); renderer.render(stage, camera); stage.remove(mesh); };
@@ -716,6 +720,6 @@ export function makePlants({ St, scene, renderer, rt, height, shade, mobile }) {
       }
     }
   }
-  return { family, place, update, rings, material: solid, finds: finds.map((f) => f.slice(0, 2)) };
+  return { family, place, update, rebake: () => redo.forEach((f) => f()), rings, material: solid, finds: finds.map((f) => f.slice(0, 2)) };
 }
 export { Sheaf, V, R, C, tint, pick, mixc, disc };

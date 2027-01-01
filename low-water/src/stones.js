@@ -300,3 +300,16 @@ export function updateStones(x, z, yaw, high) {
     for (const [a, w] of [[b.instanceMatrix, 16], [b.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, b.count * w); a.needsUpdate = true; }
   }
 }
+
+// Top of the highest placed stone over this point, or -99.
+export function stoneTop(x, z) {
+  let top = -99;
+  for (let i = Math.floor((x - 1.2) / CELL); i <= Math.floor((x + 1.2) / CELL); i++) for (let j = Math.floor((z - 1.2) / CELL); j <= Math.floor((z + 1.2) / CELL); j++) {
+    const g = grid.get(i * 4096 + j);
+    if (g) for (const s of g) {
+      const r = list.s[s] * 0.62, q = ((list.x[s] - x) ** 2 + (list.z[s] - z) ** 2) / (r * r);
+      if (q < 1) top = Math.max(top, list.m[s * 16 + 13] + INFO[list.k[s]].h * Math.hypot(list.m[s * 16 + 4], list.m[s * 16 + 5], list.m[s * 16 + 6]) * 0.55 * Math.sqrt(1 - q));
+    }
+  }
+  return top;
+}

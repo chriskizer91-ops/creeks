@@ -1334,7 +1334,8 @@ const Nm = {};
             me >= _.next &&
               ((_.next = me + e(0.25, 0.6)),
               _.bands.forEach(function (I) {
-                (B(I.g.gain, I.base * e(0.55, 1.05) * (I.fc > 3e3 ? 0.6 + se : 1), 0.3),
+                // the noise under the drops comes up only with the flow: on low water it would be plain static
+                (B(I.g.gain, I.base * e(0.55, 1.05) * (I.fc > 3e3 ? 0.25 * se : 1) * (0.12 + 0.88 * Math.min(1, Math.max(0, (se - 0.3) / 0.5))), 0.3),
                   B(I.f.frequency, I.fc * e(0.85, 1.15) * (1 + 0.3 * se), 0.4));
               })),
             K * ce < 0.01)
@@ -1705,7 +1706,7 @@ const Nm = {};
         (g
           .bed("creek")
           .set(Y * (0.05 + 0.95 * Math.pow(t(1 - U / 26, 0, 1), 1.5)), { flow: Math.max(k.flood || 0, 0.25 + 0.2 * j) }),
-        g
+        g.mix.wind > 0 && g
           .bed("wind")
           .set(Y * (0.5 + 0.5 * j) * (k.cave ? 0.3 : 1), {
             strength: Math.max(j, 0.15 + 0.15 * D.dusk + 0.1 * D.day - 0.05 * D.night),
