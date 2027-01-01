@@ -18,15 +18,15 @@ const L3 = (o) => ({ seg: 0.19, w: 0.16, up: 0.06, d: 6.6, a: [0.6, 1.1], k: 0.4
 const L4 = (o) => ({ seg: 0.11, w: 0.14, up: 0.1, d: 0, ...o });
 export const SPECIES = {
   pecan: {
-    H: 17, r: 0.25, trunk: 0.38, taper: 0.76, fork: 4, forkA: [0.25, 0.7], limb: 0.56, low: 6, lowA: [0.75, 1.15], lowT: 0.58, lowL: 0.36, sides: 12,
+    H: 17, r: 0.29, trunk: 0.38, taper: 0.76, fork: 4, forkA: [0.25, 0.7], limb: 0.56, low: 6, lowA: [0.75, 1.15], lowT: 0.58, lowL: 0.36, sides: 12,
     1: { seg: 0.5, w: 0.11, up: 0.045, d: 1.5, a: [0.65, 1.1], k: 0.5, min: 1, t0: 0.12, flat: 0.2 }, 2: L2({ up: 0.03 }), 3: L3({ up: 0.09 }), 4: L4({ up: 0.25 }),
   },
   elm: {
-    H: 15, r: 0.2, trunk: 0.27, taper: 0.84, fork: 6, forkA: [0.15, 0.62], limb: 0.72, arch: 0.045, low: 3, lowA: [0.7, 1.1], lowT: 0.66, lowL: 0.36, sides: 12,
+    H: 15, r: 0.25, trunk: 0.27, taper: 0.84, fork: 6, forkA: [0.15, 0.62], limb: 0.72, arch: 0.045, low: 3, lowA: [0.7, 1.1], lowT: 0.66, lowL: 0.36, sides: 12,
     1: { seg: 0.48, w: 0.11, up: 0.02, d: 1.6, a: [0.5, 1.05], k: 0.43, min: 0.9, t0: 0.16, flat: 0.25 }, 2: L2({ up: -0.06, d: 3.4, flat: 0.7 }), 3: L3({ up: -0.07, d: 7.5, flat: 0.8 }), 4: L4({ up: -0.1 }),
   },
   hackberry: {
-    H: 13, r: 0.19, trunk: 0.34, taper: 0.82, fork: 5, forkA: [0.3, 0.95], limb: 0.55, low: 5, lowA: [0.9, 1.35], lowT: 0.55, lowL: 0.4, sides: 12,
+    H: 13, r: 0.22, trunk: 0.34, taper: 0.82, fork: 5, forkA: [0.3, 0.95], limb: 0.55, low: 5, lowA: [0.9, 1.35], lowT: 0.55, lowL: 0.4, sides: 12,
     1: { seg: 0.4, w: 0.2, up: 0.06, d: 1.75, a: [0.65, 1.25], k: 0.45, min: 0.8, t0: 0.12, flat: 0.25 }, 2: L2({ w: 0.22, up: -0.03, d: 3.4 }), 3: L3({ w: 0.22, d: 7.5, up: -0.02 }), 4: L4({ w: 0.2 }),
   },
   oak: {
@@ -56,6 +56,20 @@ export const SPECIES = {
   brush: { // knee to chest high tangle on the forest floor
     H: 1.7, r: 0.007, trunk: 0.8, taper: 0.5, stems: 15, splay: 0.8, fork: 2, forkA: [0.2, 0.8], limb: 0.4, low: 6, lowA: [0.5, 1.2], lowT: 0.2, lowL: 0.38, sides: 4, spread: 0.55,
     1: { seg: 0.12, w: 0.24, up: 0.05, d: 9, a: [0.5, 1.2], k: 0.45, min: 0.08, t0: 0.12, flat: 0.15 }, 2: L2({ d: 0, seg: 0.1 }), 3: L3({ d: 0 }), 4: L4({}),
+  },
+  // head-high tangle: thin whips, canes arching back to the ground, vines hanging in loops
+  bramble: { H: 3.5, whips: 24, canes: 11, vines: 8, wide: 1.35, dark: 1,
+    1: { seg: 0.16, w: 0.24, up: 0.06, d: 6, a: [0.5, 1.25], k: 0.3, min: 0.16, t0: 0.12, flat: 0.15 }, 2: L2({ seg: 0.12, d: 7, k: 0.4, min: 0.07, w: 0.24 }), 3: L3({ d: 0 }), 4: L4({ w: 0.22 }) },
+  greenbrier: { H: 3.3, whips: 14, canes: 19, vines: 13, wide: 1.4, dark: 1,
+    1: { seg: 0.16, w: 0.24, up: 0.04, d: 3.6, a: [0.5, 1.25], k: 0.26, min: 0.14, t0: 0.12, flat: 0.15 }, 2: L2({ seg: 0.12, d: 6, k: 0.4, min: 0.07, w: 0.24 }), 3: L3({ d: 0 }), 4: L4({ w: 0.22 }) },
+  coralberry: { // knee high, wiry, small leaves hanging on into winter
+    H: 0.95, r: 0.0034, trunk: 0.72, taper: 0.5, stems: 17, splay: 0.75, spread: 0.3, fork: 2, forkA: [0.2, 0.7], limb: 0.42, low: 5, lowA: [0.5, 1.1], lowT: 0.25, lowL: 0.34, sides: 4, dark: 1,
+    1: { seg: 0.09, w: 0.24, up: 0.02, d: 9, a: [0.5, 1.2], k: 0.42, min: 0.05, t0: 0.12, flat: 0.15 }, 2: L2({ d: 0, seg: 0.07 }), 3: L3({ d: 0 }), 4: L4({ seg: 0.06 }),
+  },
+  deadfall: { H: 0.5, pile: 13, 1: { seg: 0.2, w: 0.3, up: 0, d: 2.4, a: [0.5, 1.1], k: 0.36, min: 0.25, t0: 0.25, flat: 0.8 }, 2: L2({ d: 3, up: 0, min: 0.12 }), 3: L3({ d: 0 }), 4: L4({ up: 0 }), sides: 6 },
+  lichen: { // small understory tree, grey with lichen
+    H: 7, r: 0.085, trunk: 0.72, taper: 0.4, fork: 3, forkA: [0.2, 0.7], limb: 0.5, low: 7, lowA: [0.7, 1.25], lowT: 0.3, lowL: 0.36, sides: 9,
+    1: { seg: 0.25, w: 0.2, up: 0.06, d: 3, a: [0.5, 1.1], k: 0.42, min: 0.4, t0: 0.12, flat: 0.35 }, 2: L2({ seg: 0.18, d: 5, k: 0.42, min: 0.14, w: 0.2 }), 3: L3({ d: 0 }), 4: L4({ w: 0.2 }),
   },
   cedar: {
     H: 7, r: 0.1, trunk: 0.97, taper: 0.06, fork: 0, low: 96, lowA: [0.75, 1.15], lowT: 0.02, lowL: 0.27, sides: 9, conifer: 1,
@@ -140,7 +154,46 @@ export function grow(S, seed) {
     c.seedT = t;
     kids(c, 1);
   };
-  const stems = S.stems || 1;
+  // a shoot laid through given points
+  const through = (pts, r0, r1, lvl) => {
+    const n = pts.length, P = new Float32Array(n * 3), D = new Float32Array(n * 3), Q = new Float32Array(n);
+    let L = 0;
+    pts.forEach((p, i) => {
+      const a = pts[max(0, i - 1)], b = pts[min(n - 1, i + 1)], l = 1 / (hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1);
+      P.set(p, i * 3); D.set([(b[0] - a[0]) * l, (b[1] - a[1]) * l, (b[2] - a[2]) * l], i * 3); Q[i] = mix(r0, r1, i / (n - 1));
+      if (i) L += hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]);
+    });
+    const s = { P, R: Q, D, n, lvl, L, r0, rp: r0 };
+    out.push(s);
+    return s;
+  };
+  for (let i = 0; i < (S.whips || 0); i++) {
+    const a = R() * 6.28, q = sqrt(R()) * S.wide, h = S.H * r2(0.4, 1), n = 11, pts = [];
+    let x = cos(a) * q, z = sin(a) * q, vx = cos(a) * r2(-0.1, 0.35), vz = sin(a) * r2(-0.1, 0.35);
+    for (let k = 0; k < n; k++) { pts.push([x, (h * k) / (n - 1) - 0.03, z]); vx += (R() - 0.5) * 0.28; vz += (R() - 0.5) * 0.28; x += (vx * h) / n; z += (vz * h) / n; }
+    kids(through(pts, 0.0032 + 0.0026 * h * r2(0.5, 1.2), 0.0016, 1), 1);
+  }
+  for (let i = 0; i < (S.canes || 0); i++) {
+    const a = R() * 6.28, b = R() * 6.28, q = sqrt(R()) * S.wide, h = S.H * r2(0.25, 0.8), span = r2(0.9, 2.3), n = 15, pts = [], e = r2(0.75, 1);
+    let wx = 0, wz = 0;
+    for (let k = 0; k < n; k++) { const t = k / (n - 1); wx += (R() - 0.5) * 0.13; wz += (R() - 0.5) * 0.13; pts.push([cos(a) * q + cos(b) * span * t * t + wx, h * sin(PI * e * pow(t, 0.7)) + 0.02, sin(a) * q + sin(b) * span * t * t + wz]); }
+    const s = through(pts, r2(0.0026, 0.0048), 0.0014, 1);
+    s.cane = 1; if (i % 2) kids(s, 1);
+  }
+  for (let i = 0; i < (S.vines || 0); i++) { // down from the crowns, looping
+    const a = R() * 6.28, b = R() * 6.28, q = R() * S.wide, n = 17, pts = [], y1 = S.H * r2(0.85, 1.12), lo = r2(0.4, 1.4);
+    let wx = 0, wz = 0;
+    for (let k = 0; k < n; k++) { const t = k / (n - 1); wx += (R() - 0.5) * 0.3; wz += (R() - 0.5) * 0.3; pts.push([cos(a) * q + cos(b) * lo * sin(t * PI) + wx, mix(y1, 0, t) - 0.35 * lo * sin(t * PI * 2), sin(a) * q + sin(b) * lo * sin(t * PI) + wz]); }
+    through(pts, r2(0.003, 0.0085), 0.0026, 1).cane = 1;
+  }
+  for (let i = 0; i < (S.pile || 0); i++) { // fallen branches across each other
+    const a = R() * PI + 0.4 * i, c = r2(-0.45, 0.45), L = i < 4 ? r2(1.6, 2.8) : r2(0.6, 1.5), r = i < 4 ? r2(0.013, 0.026) : r2(0.005, 0.012), n = 10, pts = [], y = r * 0.6 + R() * 0.11, tip = R() * 0.14;
+    let w = a, x = -cos(a) * L * 0.5 - sin(a) * c * 1.6, z = -sin(a) * L * 0.5 + cos(a) * c * 1.6;
+    for (let k = 0; k < n; k++) { const t = k / (n - 1); pts.push([x, y + tip * t * t + 0.03 * sin(t * 7 + i), z]); w += (R() - 0.5) * 0.34; x += (cos(w) * L) / (n - 1); z += (sin(w) * L) / (n - 1); }
+    kids(through(pts, r, r * 0.35, 1), 1);
+  }
+  if (S.pile) for (const s of out) for (let k = 1; k < s.P.length; k += 3) s.P[k] = clamp(s.P[k], 0.008, 0.34);
+  const stems = S.whips || S.pile ? 0 : S.stems || 1;
   for (let m = 0; m < stems; m++) {
     const a = spin + (m * 2 * PI) / stems + R() * 0.5, sp = stems > 1 ? S.splay * r2(0.45, 1.15) : (S.lean || 0.05) * r2(0.6, 1.2);
     const H = S.H * (stems > 1 ? r2(0.74, 1.02) : 1), L = H * S.trunk, r = S.r * (stems > 1 ? r2(0.6, 1.1) : 1), b = stems > 1 ? (S.spread || S.r * 1.5) * r2(0.5, 1.2) : 0;
@@ -268,11 +321,12 @@ export function meshes(S, sk, seed, opt = {}) {
   for (const s of sk) { const j = (s.n - 1) * 3; hw = max(hw, hypot(s.P[j], s.P[j + 2])); top = max(top, s.P[j + 1]); }
   const cy = S.conifer ? top * 0.45 : top * 0.62, ao = (x, y, z) => {
     const e = hypot(x / hw, (y - cy) / (top - cy + 0.01) * (y > cy ? 1 : 0.55), z / hw);
+    if (S.dark) return 0.22 + 0.78 * clamp(0.75 * (y / top) + 0.45 * (e - 0.25));
     return (S.conifer ? 0.22 : 0.5) + (S.conifer ? 0.78 : 0.5) * clamp((e - 0.1) / 0.8);
   };
   const big = H > 6, [m0, m1, m2, m3] = lods;
   // thresholds: radius above which wood is a tube
-  const th = big ? [0.011, 0.03, 0.055, 0.016] : [0.006, 0.014, 0.02, 0.008];
+  const th = S.dark ? [0.02, 9, 9, 9] : big ? [0.011, 0.03, 0.055, 0.016] : [0.006, 0.014, 0.02, 0.008];
   let twig = 0, leaf = 0;
   const sides = [(r) => (r > 0.1 ? S.sides : r > 0.045 ? 8 : r > 0.02 ? 6 : 5), (r) => (r > 0.1 ? 9 : r > 0.05 ? 6 : 4), (r) => (r > 0.1 ? 6 : 4), (r) => (r > 0.08 ? 6 : 3)];
   const stride = [1, 2, 3, 2];
@@ -284,8 +338,8 @@ export function meshes(S, sk, seed, opt = {}) {
       if (!S.conifer) {
         m0.rib.add(s, 0, e, s.n > 4 ? 2 : 1, hue, se * 0.8, se, ao, 1.25);
         if (twig % 3 < 2) m1.rib.add(s, 0, e, e, hue, se * 0.8, se, ao, 2.5);
-        if (twig % 5 < 2) m2.rib.add(s, 0, e, e, hue, se * 0.8, se, ao, 3.8);
-        if (twig % 4 === 0) m3.rib.add(s, 0, e, e, hue, 0, 0, ao, 3);
+        if (twig % 4 === 0) m2.rib.add(s, 0, e, e, hue, se * 0.8, se, ao, 5.5);
+        if (twig % 7 === 0) m3.rib.add(s, 0, e, e, hue, 0, 0, ao, 5);
       }
     } else {
       for (let k = 0; k < 4; k++) {
@@ -294,7 +348,7 @@ export function meshes(S, sk, seed, opt = {}) {
         while (c < s.n && s.R[c] > t) c++;
         const st = s.lvl === 0 && k === 0 ? 1 : min(stride[k], max(1, s.n >> 1));
         if (c > 1) m.tube.add(s, 0, min(s.n - 1, c), st, sides[k](s.R[0]), hue, sb, mix(sb, se, c / s.n), ao, s.trunk && (big || !S.stems) ? 1 : 0, R);
-        if (c < s.n - 1 && (k < 2 || s.lvl < 3 || twig % 2)) {
+        if (c < s.n - 1 && (k < 2 || s.lvl < 3 || (k === 2 ? twig % 2 : twig % 3 === 0))) {
           const a = c > 1 ? c : 0, left = s.n - 1 - a;
           m.rib.add(s, a, s.n - 1, k === 0 ? 1 : max(1, Math.ceil(left / (k === 1 ? (s.lvl < 3 ? 4 : 2) : s.lvl < 3 ? 2 : 1))), hue, mix(sb, se, a / s.n), se, ao, s.lvl > 2 ? [1.1, 1.3, 2, 1.5][k] : 1);
         }
@@ -340,6 +394,35 @@ export function meshes(S, sk, seed, opt = {}) {
       m0.rib.add(q, 0, 12, 1, 0.95, 0.3, 0.6, () => 0.75); m1.rib.add(q, 0, 12, 4, 0.95, 0.3, 0.6, () => 0.75);
     }
   }
+  // old grape vines, arm thick, hugging the trunk
+  const bole = sk.find((s) => s.trunk);
+  for (let v = 0; v < (opt.wraps || 0) && bole; v++) {
+    const a0 = v ? R() * 1.6 : 2, turn = (R() < 0.5 ? -1 : 1) * (0.6 + 1.3 * R()), r = v === 0 ? 0.034 : 0.012 + 0.014 * R(), n = 26, pts = [], top1 = v === 0 ? 1 : 0.6 + 0.4 * R();
+    for (let i = 0; i < n; i++) {
+      const t = (i / (n - 1)) * top1, f = t * (bole.n - 1), k = min(bole.n - 2, floor(f)), u = f - k, j = k * 3, y = mix(bole.P[j + 1], bole.P[j + 4], u), b = mix(bole.R[k], bole.R[k + 1], u);
+      const a = a0 + turn * t * 2.2 + 0.35 * sin(i * 0.8 + v) + 0.15 * (R() - 0.5), q = b * (1.02 + 0.75 * exp(-max(0, y) / (b * 1.3))) + r * (0.5 + 0.6 * R());
+      pts.push([mix(bole.P[j], bole.P[j + 3], u) + cos(a) * q, y, mix(bole.P[j + 2], bole.P[j + 5], u) + sin(a) * q]);
+    }
+    const s = curve(pts, r, r * 0.75);
+    m0.tube.add(s, 0, n - 1, 1, 6, 1, 0, 0.1, () => 0.7, 0, R); m1.tube.add(s, 0, n - 1, 2, 4, 1, 0, 0.1, () => 0.7, 0, R); m2.rib.add(s, 0, n - 1, 5, 0.9, 0, 0.1, () => 0.55, 1.1);
+    for (let i = 0; i < 9; i++) { // shreds and side strands
+      const k = 2 + floor(R() * (n - 4)), p = pts[k], c = [], L = 0.15 + R() * 0.5, e = R() * 6.28;
+      for (let j = 0; j < 7; j++) { const t = j / 6; c.push([p[0] + cos(e + t) * L * t * 0.5, p[1] - L * 0.9 * t * t + 0.1 * t, p[2] + sin(e + t) * L * t * 0.5]); }
+      const q = curve(c, 0.003, 0.0012); m0.rib.add(q, 0, 6, 1, 0.4, 0.05, 0.2, () => 0.7); m1.rib.add(q, 0, 6, 3, 0.4, 0.05, 0.2, () => 0.7, 1.5);
+    }
+  }
+  // small live and dead leaves: pick(random) -> [cell, size], step = metres between them
+  if (opt.sprigs) for (const s of sk) {
+    const o = opt.sprigs; if (o.canes ? !s.cane : s.lvl === 0) continue;
+    for (let d = R() * o.step * 2; d < s.L; d += o.step * (0.3 + 1.4 * R())) {
+      const t = d / s.L, f = t * (s.n - 1), k = min(s.n - 2, floor(f)), u = f - k, j = k * 3, x = mix(s.P[j], s.P[j + 3], u), y = mix(s.P[j + 1], s.P[j + 4], u), z = mix(s.P[j + 2], s.P[j + 5], u);
+      if (y < 0.05 || y > top * o.top) continue;
+      const a = R() * 6.28, q = o.size * (0.65 + 0.7 * R()), c = o.cells[floor(R() * o.cells.length)], uv = [0.25 + (c & 1) * 0.125, 0.5 + (c >> 1) * 0.25, 0.125, 0.25], dy = o.canes ? -0.2 - 0.7 * R() : 0.5 - R(), h = sqrt(1 - dy * dy), b = R() * 3.14, e = ao(x, y, z), hu = R();
+      const dx = cos(a) * h * q, dz = sin(a) * h * q, v = [-sin(a) * cos(b) * q, sin(b) * q * 0.8, cos(a) * cos(b) * q];
+      leaf++;
+      for (let m = 0; m < 3; m++) if (leaf % [1, 2, 6][m] === 0) { const g = [1, 1.35, 2.1][m]; lods[m].card.add(x, y, z, dx * g, dy * q * g, dz * g, v[0] * g, v[1] * g, v[2] * g, v[1] * dz - v[2] * dy * q, v[2] * dx - v[0] * dz, v[0] * dy * q - v[1] * dx, uv, hu, 0.8, e); }
+    }
+  }
   for (let v = 0; v < (opt.mistletoe || 0) && limbs.length; v++) {
     const l = limbs[floor(R() * limbs.length)], k = floor(l.n * (0.45 + 0.4 * R())) * 3, x = l.P[k], y = l.P[k + 1] + 0.1, z = l.P[k + 2], rad = 0.2 + 0.2 * R();
     for (let i = 0; i < 46; i++) {
@@ -368,7 +451,7 @@ export function meshes(S, sk, seed, opt = {}) {
   }
   if (opt.leaves) for (const s of sk) if (s.lvl === 4 && R() < opt.leaves && s.P[1] < top * (opt.leafTop || 0.8)) {
     for (let i = 0; i < 2; i++) {
-      const k = (s.n - 1 - (i && s.n > 2 ? 1 : 0)) * 3, x = s.P[k], y = s.P[k + 1], z = s.P[k + 2], a = R() * 6.28, q = 0.085 + 0.055 * R(), dy = -0.35 - 0.6 * R(), h = sqrt(1 - dy * dy);
+      const k = (s.n - 1 - (i && s.n > 2 ? 1 : 0)) * 3, x = s.P[k], y = s.P[k + 1], z = s.P[k + 2], a = R() * 6.28, q = 0.065 + 0.045 * R(), dy = -0.35 - 0.6 * R(), h = sqrt(1 - dy * dy);
       const dx = cos(a) * h * q, dz = sin(a) * h * q, b = R() * 3.14, bx = -sin(a) * cos(b) * q * 0.72, bz = cos(a) * cos(b) * q * 0.72, by = sin(b) * q * 0.72 * 0.7, c = floor(R() * 4), uv = [(c & 1) * 0.125, 0.5 + (c >> 1) * 0.25, 0.125, 0.25], e = ao(x, y, z), hu = R();
       leaf++;
       for (let m = 0; m < 4; m++) if (m === 0 || leaf % [1, 2, 7, 4][m] === 0) { const g = [1, 1.35, 2.3, 1.8][m]; lods[m].card.add(x, y, z, dx * g, dy * q * g, dz * g, bx * g, by * g, bz * g, by * dz - bz * dy, bz * dx - bx * dz, bx * dy * q - by * dx, uv, hu, 0.9, e); }

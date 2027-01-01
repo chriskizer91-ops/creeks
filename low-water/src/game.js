@@ -2,6 +2,7 @@ import * as ye from "three";
 import "./audio.js";
 import { makeTrees } from "./trees.js";
 import { plantWoods } from "./woods.js";
+import { woodCover, thicket } from "./thicket.js";
 import { makeWood } from "./wood.js";
 import { SHADOW as Zn, LIGHT as xn, Camera, stdMat, sunDir, lightUniforms, passingClouds } from "./light.js";
 import { initHeights, groundY, buildGround, updateGround } from "./ground.js";
@@ -6715,6 +6716,7 @@ function o2(i, e) {
   for (let t of P1) t.mesh.visible = (t.x - i) ** 2 + (t.z - e) ** 2 < t.d2;
 }
 var Trees,
+  Cover,
   Wood,
   l2 = [],
   Ja = new ye.Object3D();
@@ -6772,7 +6774,7 @@ function f2(i) {
   Trees = makeTrees({ St, scene: At, renderer: B1, camera: je, tex: qa, mobile: matchMedia("(pointer:coarse)").matches });
   At.userData.trees = Trees;
   Wood = makeWood({ St, scene: At, tex: qa, bytes: T1["wood.bin"], decoder: qi, ground: Mt });
-  plants = makePlants({ St, scene: At, renderer: B1, rt, height: Mt, shade: Au, mobile: matchMedia("(pointer:coarse)").matches });
+  plants = makePlants({ St, scene: At, renderer: B1, rt, height: Mt, shade: Au, cover: Cover, mobile: matchMedia("(pointer:coarse)").matches });
   (je.layers.enable(1), je.layers.enable(2));
   let e = ["pecan_a", "sycamore_a", "redoak_a", "elm_a", "cedar_a", "willow_a"];
   for (let t of i) {
@@ -6845,6 +6847,7 @@ function f2(i) {
   _m = 2865671870; // as above
   s2(Ya);
   plantWoods({ T: Trees, add: (k, x, z, h, sink) => Ya(k, x, z, h, ze(0, jt), sink), along: An, rt, cell: ae, ground: Mt, trees: i, spots: c2 });
+  Trees.sow(thicket({ T: Trees, rt, cover: Cover, ground: Mt, along: An, trees: i, spots: c2, trail: Vi, views: Km.map(([, a, b, c, d]) => [a * ae, b * ae, c * ae, d * ae]) }));
   Trees.finish();
 }
 function p2(i, e, t, n) {
@@ -6917,7 +6920,8 @@ function w2() {
     }
   Eu(650 * ae, 683 * ae, 17, 1);
   for (let e = 0; e < 24; e++) Eu((650 + Xe(-8, 8)) * ae, (683 + Xe(-4, 4)) * ae, Xe(4, 10), vn([0, 3, 2, 4]));
-  buildGround(At, St, { rt, trail: Hl, trailSize: gi, trailBox: [Jm, Ym, jl], shade: Au, tex: qa, along: An });
+  Cover = woodCover({ rt, trail: Vi, spurs: Km.map(([, t, n, , , a]) => [Vi[a], [t * ae, n * ae]]), leafy: [[674.239, 748.002], [429.102, 544.094]] });
+  buildGround(At, St, { rt, trail: Hl, trailSize: gi, trailBox: [Jm, Ym, jl], shade: Au, cover: Cover, tex: qa, along: An });
   _m = 2200999145; // keeps the plant positions of the released game
 }
 function M2() {
@@ -6938,10 +6942,10 @@ function S2(i, e, t = !1) {
   let a = -Je(n),
     r = -st(n),
     s = st(Math.atan(Math.tan((je.fov * Wi) / 360) * je.aspect) + 0.56),
-    o = (c, l) => {
+    o = (c, l, room = 15) => {
       let d = c - i,
         u = l - e;
-      return !t && mt(je.rotation.x) < 0.8 && d * a + u * r + 15 < wm(d * d + u * u) * s;
+      return !t && mt(je.rotation.x) < 0.8 && d * a + u * r + room < wm(d * d + u * u) * s;
     };
   ((m2 = i), (g2 = e), (v2 = t));
   p2(i, e, t, o);

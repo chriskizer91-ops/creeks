@@ -6,6 +6,7 @@
 // Kinds: small meshes built here (sedge, bluestem, cattail...), drawn with the same shader.
 import * as ye from "three";
 import { SHADOW, LIGHT } from "./light.js";
+import { noise } from "./thicket.js";
 
 const AE = 1.52, TAU = Math.PI * 2, W = 1000, H = 1120;
 const { sin, cos, min, max, abs, floor, sqrt, PI } = Math;
@@ -24,8 +25,8 @@ const mixc = (a, b, t) => a.map((x, i) => mix(x, b[i], t));
 
 // sRGB colours read off the winter photographs
 const C = {
-  straw: [0.72, 0.62, 0.44], pale: [0.68, 0.63, 0.53], grey: [0.52, 0.48, 0.41], brown: [0.43, 0.34, 0.25], dark: [0.27, 0.215, 0.165],
-  russet: [0.56, 0.4, 0.27], rust: [0.45, 0.28, 0.18], green: [0.4, 0.44, 0.22], blue: [0.49, 0.53, 0.38], lime: [0.52, 0.57, 0.25],
+  straw: [0.68, 0.6, 0.45], pale: [0.68, 0.63, 0.53], grey: [0.52, 0.48, 0.41], brown: [0.43, 0.34, 0.25], dark: [0.27, 0.215, 0.165],
+  russet: [0.51, 0.4, 0.3], rust: [0.42, 0.305, 0.22], green: [0.39, 0.42, 0.24], blue: [0.49, 0.53, 0.38], lime: [0.52, 0.57, 0.25],
 };
 
 // ---------------------------------------------------------------- shaders
@@ -51,7 +52,7 @@ vec4 layAt(vec2 p){return texture2D(lay,(p/${AE}+.5)/vec2(${W}.,${H}.));}
 // how the ground cover changes from place to place: x green, y russet, z clumping
 vec3 zone(vec2 p,vec4 L){
  float a=vn(p*.085),b=vn(p*.31+9.),c=vn(p*1.15+31.);
- return vec3(clamp(L.a*1.7*smoothstep(.3,.78,a*.6+b*.4),0.,.9),smoothstep(.52,.8,vn(p*.12+50.)*.65+b*.35)*.85,mix(.35,1.3,c*.55+b*.45));
+ return vec3(clamp(L.a*1.7*smoothstep(.3,.78,a*.6+b*.4),0.,.9),smoothstep(.52,.8,vn(p*.12+50.)*.65+b*.35)*.6,mix(.35,1.3,c*.55+b*.45));
 }
 `;
 const WIND = `
@@ -67,11 +68,11 @@ vec3 wind(vec3 p,float k,float ph){
 // colour of one blade: k picks the sort, t runs from root to tip
 const PAL = `
 vec3 bladeColor(float k,float j,float t,vec3 z){
- vec3 c=k<.46?mix(vec3(.74,.63,.43),vec3(.68,.62,.49),j):k<.74?mix(vec3(.60,.55,.46),vec3(.72,.67,.56),j):mix(vec3(.45,.35,.24),vec3(.56,.46,.32),j);
- c=mix(c,mix(vec3(.62,.48,.34),vec3(.50,.37,.255),j),step(fract(k*17.3+j),z.y));
+ vec3 c=k<.46?mix(vec3(.68,.595,.44),vec3(.64,.59,.48),j):k<.74?mix(vec3(.60,.55,.46),vec3(.72,.67,.56),j):mix(vec3(.43,.35,.265),vec3(.53,.45,.34),j);
+ c=mix(c,mix(vec3(.55,.455,.35),vec3(.46,.365,.275),j),step(fract(k*17.3+j),z.y));
  c*=mix(vec3(.72,.70,.64),vec3(1.06),smoothstep(0.,.55,t));
  return c;}
-vec3 greenColor(float j,float t){return mix(mix(vec3(.31,.355,.16),vec3(.42,.465,.23),j),vec3(.60,.57,.33),smoothstep(.55,1.05,t+j*.3-.15));}
+vec3 greenColor(float j,float t){return mix(mix(vec3(.30,.335,.18),vec3(.395,.43,.25),j),vec3(.57,.54,.37),smoothstep(.55,1.05,t+j*.3-.15));}
 `;
 
 // single blades; position = (blade number, 0..1 along, -1..1 across)
@@ -129,7 +130,11 @@ void main(){
  p+=s2*w*position.z;
  vN=normalize(nr+s2*position.z*.55);
  vCol=grn?greenColor(b.z,t):bladeColor(fract(b.x*13.7),e.y,t,z);
- vCol*=mix(.8,1.16,fract(b.y*9.7));
+ vCol*=mix(.8,1.16,fract(b.y*9.7))
+#ifndef BAKE
+ *mix(vec3(.68,.74,.72),vec3(1.),smoothstep(.1,.17,L.g))
+#endif
+ ;
  vUv2=vec2((floor(a.z*15.99)+.5+position.z*.42)/32.,mix(.03,.47,fract(t*.55+b.z)));
  float up=p.y/max(can,.05);
  vL=vec3(mix(.3,1.,smoothstep(0.,.85,up)),1.,grn?.75:.5);
@@ -185,12 +190,12 @@ void main(){
 #endif
  vUv2=vec2((cl+.5+.495*position.z*(g.y>.5?1.:-1.))*.25,(ty+.012+.94*t)*.25);
  vT=ax*(g.y>.5?1.:-1.);vN=fw;
- vCol=vec3(mix(.84,1.16,h.x));
+ vCol=mix(.84,1.16,h.x)*mix(vec3(.68,.74,.72),vec3(1.),smoothstep(.1,.17,L.g)); // low winter green in the shade of the wood
  float up=t*.5*s/max(can,.05);
  vL=vec3(mix(.3,1.,smoothstep(0.,.85,up)),0.,ty>.5&&ty<1.5?.75:.5);
  vL.y=vsun(wp+vec3(0.,.05,0.))*mix(.28,1.,smoothstep(.02,.8,up));
 #ifdef MAT
- vN=normalize(vec3(0.,1.,0.)+fw*.3);vL.x=.66;vL.y=vsun(wp+vec3(0.,.05,0.))*.9;vCol*=g.x<z.x?vec3(.75,.85,.6):vec3(.98);
+ vN=normalize(vec3(0.,1.,0.)+fw*.3);vL.x=.66;vL.y=vsun(wp+vec3(0.,.05,0.))*.9;vCol*=g.x<z.x?vec3(.6,.72,.54):mix(vec3(.98),vec3(.62,.6,.56),smoothstep(.7,.85,L.a));
 #endif
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
 }`;
@@ -405,7 +410,7 @@ const KINDS = {
   // inland sea oats: arching stems, drooping flat spikelets the colour of cardboard
   seaoats(m, q) {
     for (let i = 0; i < (q ? 11 : 5); i++) {
-      const az = R(0, TAU), c = tint(mixc(C.straw, C.brown, R(0, 0.35))), pts = m.blade(disc(0.07), az, { len: R(0.6, 1.02), th: R(0, 0.28), droop: R(0.5, 1.1), w: 0.0017 * (q ? 1 : 1.5), seg: q ? 7 : 4, taper: 0, col: c, curl: R(-0.3, 0.3) }), S = pts.length - 1;
+      const az = R(0, TAU), c = tint(mixc(C.straw, C.brown, R(0.15, 0.6))), pts = m.blade(disc(0.07), az, { len: R(0.6, 1.02), th: R(0, 0.28), droop: R(0.5, 1.1), w: 0.0017 * (q ? 1 : 1.5), seg: q ? 7 : 4, taper: 0, col: c, curl: R(-0.3, 0.3) }), S = pts.length - 1;
       for (let k = 0; k < (q ? 4 : 2); k++) {
         const t = R(0.1, 0.62), j = floor(t * S), b = pts[j].clone().lerp(pts[j + 1], t * S - j);
         m.blade(b, az + R(-2, 2), { len: R(0.12, 0.24), th: R(0.6, 1.2), droop: R(0.5, 1.8), w: R(0.004, 0.0075), seg: q ? 4 : 2, kt: R() < 0.4 ? 0.5 : 2, kink: R(0.6, 1.5), col: tint(mixc(C.straw, C.grey, R(0, 0.6))) });
@@ -505,9 +510,9 @@ const KINDS = {
   // curled fallen leaves
   litter(m, q) {
     for (let i = 0; i < (q ? 20 : 9); i++) {
-      const p = disc(0.34), a = R(0, TAU), L = R(0.05, 0.105), sm = R() < 0.35;
+      const p = disc(0.34), a = R(0, TAU), L = R(0.04, 0.085), sm = R() < 0.35;
       p.y = 0.07 + R(0, 0.012);
-      m.leaf(p, V(cos(a), R(-0.1, 0.25), sin(a)), V(R(-0.5, 0.5), 1, R(-0.5, 0.5)), L, L * R(0.42, 0.62), pick([0, 2, 3, 8, 11, 12, 14]), tint(pick([[0.5, 0.39, 0.27], [0.43, 0.33, 0.23], [0.57, 0.47, 0.34], [0.35, 0.26, 0.19], [0.55, 0.49, 0.39]])), { curl: R(-0.4, 1.1), hook: R() < 0.3 ? R(0, 2.5) : 0, fold: R(-0.3, 1), twist: R(-0.7, 0.7), wave: R(0, 0.35), ny: q ? 5 : 2, nx: q ? 3 : 1, ao: R(0.7, 1), sway: 0, thin: 0.35 });
+      m.leaf(p, V(cos(a), R(-0.1, 0.25), sin(a)), V(R(-0.5, 0.5), 1, R(-0.5, 0.5)), L, L * R(0.42, 0.62), pick([0, 2, 3, 8, 11, 12, 14]), tint(pick([[0.42, 0.34, 0.26], [0.37, 0.3, 0.235], [0.47, 0.4, 0.32], [0.31, 0.25, 0.2], [0.47, 0.425, 0.355]])), { curl: R(-0.4, 1.1), hook: R() < 0.3 ? R(0, 2.5) : 0, fold: R(-0.3, 1), twist: R(-0.7, 0.7), wave: R(0, 0.35), ny: q ? 5 : 2, nx: q ? 3 : 1, ao: R(0.7, 1), sway: 0, thin: 0.35 });
     }
   },
   sticks(m, q) {
@@ -525,7 +530,13 @@ const BAKED = ["bunchgrass", "seaoats", "cattail", "sedge", "aster", "forb", "re
 export const isPlant = (k) => k in ALIAS;
 
 // ---------------------------------------------------------------- where grass grows
-function layMap(rt, shade, finds) {
+let LAY; // the map itself: tiles over bare ground are skipped
+const grows = (x, z, size) => {
+  const i0 = max(0, floor(x / AE)), i1 = min(W - 1, floor((x + size) / AE) + 1), j0 = max(0, floor(z / AE)), j1 = min(H - 1, floor((z + size) / AE) + 1);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (LAY[(j * W + i) * 4 + 2] > 0x2e00) return !0; // half float, about 0.09
+  return !1;
+};
+function layMap(rt, shade, finds, woods) {
   const out = new Uint16Array(W * H * 4), hf = ye.DataUtils.toHalfFloat;
   // small table: half floats of 0..1 in 256 steps
   const h8 = new Uint16Array(257); for (let i = 0; i < 257; i++) h8[i] = hf(i / 256);
@@ -543,6 +554,12 @@ function layMap(rt, shade, finds) {
     const cover = max(ss(0.5, 0.95, wood) * 0.8, ss(0.25, 0.75, crown));
     d *= 1 - 0.78 * cover; tall *= 1 - 0.4 * cover; green = mix(green, 0.3, cover);
     if (bank < 8) green += 0.16 * (1 - ss(3, 8, bank));
+    // closed wood: leaves on the ground, only soft patches of low winter green
+    const shut = ss(70, 165, woods[c]);
+    if (shut > 0) {
+      const g = ss(0.6, 0.82, noise(x * 0.34, z * 0.34)) * (0.4 + 0.6 * noise(x * 0.9 + 7, z * 0.9));
+      d *= 1 - shut; d = max(d, shut * 0.34 * g * ss(0.15, 1.2, trail + 0.5)); tall = mix(tall, 0.09 + 0.05 * n, shut); green = mix(green, 0.9, shut);
+    }
     if (pond > 0.3) { tall *= 1.05; green += 0.06; }
     if (h > 6 && z < 660) {
       // the dam: mown sod below the road, bare rock above it, concrete flume
@@ -556,6 +573,7 @@ function layMap(rt, shade, finds) {
     for (const f of finds) { const q = Math.hypot((x - f[0]) * AE, (z - f[1]) * AE - 1.2); if (q < 5) { const k = 1 - ss(2, 5, q); d *= mix(1, f[2], k); tall *= mix(1, f[3], k); } }
     out[o + 1] = q8(tall); out[o + 2] = q8(d); out[o + 3] = q8(green);
   }
+  LAY = out;
   const t = new ye.DataTexture(out, W, H, ye.RGBAFormat, ye.HalfFloatType);
   t.minFilter = t.magFilter = ye.LinearFilter; t.needsUpdate = !0;
   return t;
@@ -585,10 +603,10 @@ function inst(p, ix) {
   return g;
 }
 
-export function makePlants({ St, scene, renderer, rt, height, shade, mobile }) {
+export function makePlants({ St, scene, renderer, rt, height, shade, cover, mobile }) {
   seed = 7;
   const finds = [[674.239, 748.002, 0.12, 0.5], [429.102, 544.094, 0.16, 0.55], [709.171, 692.8, 0.55, 0.5]];
-  const U = { ...St, lay: { value: layMap(rt, shade, finds) }, eye: { value: V() } };
+  const U = { ...St, lay: { value: layMap(rt, shade, finds, cover) }, eye: { value: V() } };
   const mat = (vertexShader, fragmentShader, defines, uniforms, o) => new ye.ShaderMaterial({ vertexShader, fragmentShader, defines, uniforms: { ...U, ...uniforms }, side: ye.DoubleSide, ...o });
   // vertex shaders need the shadow lookup, lin() and the shared uniforms
   const VS = (body) => VSUN + `uniform float time,mirroring;varying vec3 wp;\n` + body;
@@ -655,7 +673,10 @@ export function makePlants({ St, scene, renderer, rt, height, shade, mobile }) {
 
   // one entry of the placement lists. Returns false when the plant is dropped or has been put down as a stand.
   function place(name, x, y, z, n, list, g) {
-    const k = ALIAS[name], put = (dx, dz, s, sink) => list.push({ x: x + dx, y: height(x + dx, z + dz) - sink, z: z + dz, scale: s, angle: R(0, TAU), g });
+    const k = ALIAS[name], shut = cover[floor(z / AE + 0.5) * W + floor(x / AE + 0.5)] / 255;
+    if (shut > 0.4 && (k === "rosette" ? R() < 0.7 : k === "litter" || k === "seaoats" ? R() < 0.6 : !1)) return !1;
+    if (shut > 0.4 && (k === "bunchgrass" || k === "aster" || k === "forb" || k === "sedge") && y > 0.5 && R() < shut) return !1; // sun plants
+    const put = (dx, dz, s, sink) => list.push({ x: x + dx, y: height(x + dx, z + dz) - sink, z: z + dz, scale: s, angle: R(0, TAU), g });
     if (k === "litter" || k === "sticks") return y > 0.12;
     if (k === "rosette" || k === "aster" || k === "forb" || k === "seaoats") return y > 0.2;
     if (k === "shoots") { for (let i = 0; i < 2; i++) put(R(-0.3, 0.3), R(-0.3, 0.3), n * R(0.7, 1.2), 0.01); return !1; }
@@ -711,8 +732,8 @@ export function makePlants({ St, scene, renderer, rt, height, shade, mobile }) {
       const { n, size } = g, bx = floor(x / size) - ((n - 1) >> 1), bz = floor(z / size) - ((n - 1) >> 1);
       for (let j = 0, q = 0; j < n; j++) for (let i = 0; i < n; i++, q++) {
         const tx = bx + ((((i - bx) % n) + n) % n), tz = bz + ((((j - bz) % n) + n) % n), o = g.t[q], cx = (tx + 0.5) * size, cz = (tz + 0.5) * size, d = Math.hypot(cx - x, cz - z);
-        o.visible = Math.hypot(max(0, d - g.r), up) < g.to && d + g.r > g.from && cz > 410;
-        if (o.userData.x !== tx || o.userData.z !== tz) { o.userData.x = tx; o.userData.z = tz; o.position.set(tx * size, height(cx, cz), tz * size); o.updateMatrix(); o.matrixWorldNeedsUpdate = !0; }
+        if (o.userData.x !== tx || o.userData.z !== tz) { o.userData.x = tx; o.userData.z = tz; o.position.set(tx * size, height(cx, cz), tz * size); o.updateMatrix(); o.matrixWorldNeedsUpdate = !0; o.userData.some = grows(o.position.x, o.position.z, size); }
+        o.visible = o.userData.some && Math.hypot(max(0, d - g.r), up) < g.to && d + g.r > g.from && cz > 410;
       }
     }
   }

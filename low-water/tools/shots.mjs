@@ -12,8 +12,8 @@ export const VIEWS = {
   creekA: "L.creek(922,0,1.5,966,0)", creekB: "L.creek(700,2,1.5,745,0)", creekC: "L.creek(1290,-3,1.5,1330,0)",
   bank: "L.creek(905,6,1.5,930,-2)", kneel: "L.creek(912,3,.55,930,0,.1)", down: "L.creek(915,4.2,1.5,918,3.5,-.1)",
   // trees track: specimens in a row on the lake bed, trunks close up, deep woods, the nest
-  specA: "L.spec(0)", specB: "L.spec(5)", specC: "L.spec(10)", specD: "L.spec(15)",
-  barkA: "L.spec(0,4,5)", barkB: "L.spec(4,4,5)", cedarN: "L.spec(15,5,2)", farN: "L.spec(0,24,8)",
+  specA: "L.spec(0)", specB: "L.spec(5)", specC: "L.spec(10)", specD: "L.spec(20)",
+  barkA: "L.spec(0,4,5)", barkB: "L.spec(4,4,5)", cedarN: "L.spec(20,5,2)", farN: "L.spec(0,24,8)",
   grove: "L.look(640*1.52,545*1.52,1.6,0.6,.05)", groveB: "L.look(700*1.52,800*1.52,1.6,2.2,.05)",
   nest: "L.look(622.566*1.52,659.97*1.52+.2,1.55,Math.PI,-.1)", logs: "L.look(671.5*1.52+2.6,741.9*1.52+2.6,1.5,.78,-.25)",
   nestN: "L.look(622.566*1.52+.1,659.97*1.52+.55,1.55,Math.PI+.1,-.25)",
@@ -36,6 +36,11 @@ export const VIEWS = {
   f_bur: BARE + "L.find(674.239,748.002,-.6,2)", f_sedge: BARE + "L.find(429.102,544.094,-.504,2)", f_aster: BARE + "L.find(709.171,692.8,-.617,2)",
   c_bur: BARE + "L.find(674.239,748.002,-.72,6)", c_sedge: BARE + "L.find(429.102,544.094,-.62,5)", c_aster: BARE + "L.find(709.171,692.8,-.66,6)",
   cat: BARE + "const c=L.scene.children.find((m)=>m.userData.track==='cattail'&&m.count>0),a=c&&c.instanceMatrix.array;L.look(a?a[12]+2.6:1380,a?a[14]-1.6:800,1.4,a?1.02:0,-.05)",
+  // the morning's hike: on the leafy path above the creek, water down on the left
+  hike: "let a=L.trail[219],b=L.trail[246];L.look(a[0],a[1],1.6,Math.atan2(a[0]-b[0],a[1]-b[1])-.05,.13)", hikeDown: "let a=L.trail[219],b=L.trail[246];L.look(a[0],a[1],1.6,Math.atan2(a[0]-b[0],a[1]-b[1]),-.42)",
+  hikeA: "let a=L.trail[166],b=L.trail[186];L.look(a[0],a[1],1.6,Math.atan2(a[0]-b[0],a[1]-b[1])+.12,.1)", hikeB: "let a=L.trail[166],b=L.trail[186];L.look(a[0],a[1],1.6,Math.atan2(a[0]-b[0],a[1]-b[1]),-.3)",
+  hikeC: "let a=L.trail[226],b=L.trail[250];L.look(a[0],a[1],1.6,Math.atan2(a[0]-b[0],a[1]-b[1]),.02)", hikeD: "let a=L.trail[560],b=L.trail[585];L.look(a[0],a[1],1.6,Math.atan2(a[0]-b[0],a[1]-b[1]),.02)", hikeE: "let a=L.trail[880],b=L.trail[905];L.look(a[0],a[1],1.6,Math.atan2(a[0]-b[0],a[1]-b[1]),.02)",
+  specE: "L.spec(15,4,3,1.2)", specF: "L.spec(17,3.4,3,1.5)", vine: "L.spec(0,5,2)",
   trail: BARE + "L.look(735*1.52,661*1.52,1.6,Math.atan2(735-750,661-640),-.1)", dam: "L.look(470*1.52,395*1.52,1.6,2.6,-.25)", shed: BARE + "L.look(636*1.52,650*1.52,1.6,Math.atan2(8,-10),-.1)",
   sedgeW: BARE + "L.look(429.102*1.52-3,544.094*1.52-7,2.6,Math.atan2(-3,-8),-.2)", sedgeS: BARE + "L.look(429.102*1.52,544.094*1.52,1.4,Math.atan2(-L.St.sun.value.x,-L.St.sun.value.z),.3)",
   near: BARE + "L.look(650*1.52,700*1.52,.7,2.6,-.45)", sod: "L.look(700,720,1.6,2.9,-.12)", wood2: BARE + "L.look(742.2*1.52,676.9*1.52,1.5,1.1,-.35)", edge: BARE + "L.creek(905,5,1.1,912,-3)",
