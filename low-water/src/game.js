@@ -1,6 +1,8 @@
 import * as ye from "three";
 import "./audio.js";
 import { SHADOW as Zn, LIGHT as xn, Camera, stdMat, sunDir, lightUniforms } from "./light.js";
+import { makePlants, isPlant } from "./plants.js";
+import { buildFind } from "./finds.js";
 import { Vector3 as N, Scene as Sr, PerspectiveCamera as Ft, Color as Ee, BoxGeometry as La, BufferGeometry as Ze, Float32BufferAttribute as Ie, Mesh as Ct, Group as xa, MeshLambertMaterial as Li, CylinderGeometry as fi, BufferAttribute as ft } from "three";
 
 var ym = {
@@ -5969,107 +5971,6 @@ var su = {
     ],
   },
 };
-var Tm = {
-  aster_a: {
-    sc: 0.4145699419617653,
-    uv: [1, 1],
-    l: [
-      [840, 0, 9149, 1968, 9149, 673],
-      [264, 9822, 2953, 396, 12775, 149],
-      [18, 12924, 253, 36, 13177, 32],
-    ],
-  },
-  bunchgrass_a: {
-    sc: 0.8448605715692044,
-    uv: [1, 1],
-    l: [
-      [1356, 13209, 16159, 4194, 29368, 1415],
-      [324, 30783, 3594, 648, 34377, 233],
-      [18, 34610, 241, 36, 34851, 35],
-    ],
-  },
-  cattail_a: {
-    sc: 1.9452172044873237,
-    uv: [1, 1],
-    l: [
-      [737, 34886, 7681, 2580, 42567, 903],
-      [248, 43470, 2548, 681, 46018, 244],
-      [18, 46262, 259, 36, 46521, 35],
-    ],
-  },
-  fern_a: {
-    sc: 0.38955417264103886,
-    uv: [1, 1],
-    l: [
-      [612, 46556, 8095, 2040, 54651, 731],
-      [168, 55382, 2289, 504, 57671, 185],
-      [12, 57856, 157, 24, 58013, 25],
-    ],
-  },
-  forb_a: {
-    sc: 0.8762778641760349,
-    uv: [1, 1],
-    l: [
-      [895, 58038, 10627, 2700, 68665, 917],
-      [270, 69582, 3210, 540, 72792, 197],
-      [18, 72989, 253, 36, 73242, 32],
-    ],
-  },
-  litter_a: {
-    sc: 0.3226054124802351,
-    uv: [1, 1],
-    l: [
-      [507, 73274, 6473, 1476, 79747, 509],
-      [160, 80256, 2019, 240, 82275, 97],
-      [9, 82372, 125, 24, 82497, 25],
-    ],
-  },
-  seaoats_b: {
-    sc: 1.0716055438518524,
-    uv: [1, 1],
-    l: [
-      [1298, 82522, 14109, 3390, 96631, 1147],
-      [258, 97778, 3040, 498, 100818, 183],
-      [18, 101001, 244, 36, 101245, 29],
-    ],
-  },
-  sedge_a: {
-    sc: 0.43408740788698197,
-    uv: [1, 1],
-    l: [
-      [1024, 101274, 12100, 3456, 113374, 1233],
-      [288, 114607, 3210, 672, 117817, 241],
-      [18, 118058, 251, 36, 118309, 29],
-    ],
-  },
-  sticks_a: {
-    sc: 0.22578564390987158,
-    uv: [1, 1],
-    l: [
-      [582, 118338, 6479, 2322, 124817, 826],
-      [132, 125643, 1491, 378, 127134, 143],
-      [36, 127277, 391, 72, 127668, 41],
-    ],
-  },
-  waterwillow_a: {
-    sc: 0.5989444113671779,
-    uv: [1, 1],
-    l: [
-      [1036, 127709, 10872, 2520, 138581, 857],
-      [322, 139438, 3572, 588, 143010, 213],
-      [18, 143223, 257, 36, 143480, 32],
-    ],
-  },
-  waterwillow_b: {
-    sc: 0.47980117155909535,
-    uv: [1, 1],
-    l: [
-      [1184, 143512, 12594, 2880, 156106, 977],
-      [368, 157083, 4126, 672, 161209, 241],
-      [18, 161450, 251, 36, 161701, 32],
-    ],
-  },
-};
 var T1 = {},
   qa = {};
 async function Cm() {
@@ -6096,8 +5997,8 @@ async function Cm() {
   St.low_sky_dome.value.wrapT = ye.ClampToEdgeWrapping;
 }
 function E1(i, e = 0) {
-  let t = su[i] || Tm[i],
-    n = T1[su[i] ? "trees.bin" : "plants.bin"];
+  let t = su[i],
+    n = T1["trees.bin"];
   if (!t) throw Error(i);
   let [a, r, s, o, c, l] = t.l[zt(e, t.l.length - 1)],
     d = new Uint8Array(a * 16),
@@ -6391,7 +6292,7 @@ function Dm() {
 var cu;
 function Fm(i, e, t, n, a = !0) {
   if ((Im(i), (Gr.position.y = n), (St.water.value = n), Gr.material.uniforms.res.value.set(e, t), a || !cu)) {
-    (ou.setSize(Math.floor(e * 0.5), Math.floor(t * 0.5)), Hr.copy(je));
+    (ou.setSize(Math.floor(e * 0.5), Math.floor(t * 0.5)), Hr.copy(je), Hr.layers.disable(1));
     let r = Qn.visible,
       s = r && Math.hypot(je.position.x / ae - 674, je.position.z / ae - 671) < 125 ? co : n;
     ((Hr.position.y = 2 * s - je.position.y), Hr.rotation.set(-je.rotation.x, je.rotation.y, 0, "YXZ"), Hr.updateMatrixWorld());
@@ -8977,118 +8878,6 @@ function Mu() {
   }
   return { stem: a, get: r, blade: s };
 }
-function O6(i, e, t) {
-  let { stem: n, blade: a, get: r } = Mu(),
-    s = [0.32, 0.41, 0.16],
-    o = [0.68, 0.59, 0.25],
-    c = [0.47, 0.51, 0.19],
-    l = [0.18, 0.25, 0.085],
-    d = [0.29, 0.44, 0.21],
-    u = [0.33, 0.82, 1, 0.84, 0.45, 0.013],
-    p = [0.39, 0.8, 1, 0.94, 0.81, 0.65, 0.38, 0.15, 0.02];
-  function h(b, g, m, f) {
-    n(
-      [b, b.clone().addScaledVector(I1, m * 0.3), b.clone().addScaledVector(I1, m * 0.69), b.clone().addScaledVector(I1, m)],
-      [g * 0.41, g, g * 0.89, 7e-5],
-      f,
-      7,
-    );
-  }
-  for (let b = 0; b < (i === 2 ? 8 : 6); b++) {
-    let g = oa(),
-      m = b === 0 ? 0 : ze(0.25, 1.26),
-      f = e + st(g) * m,
-      v = t + Je(g) * m,
-      x = Ue(f - e, Mt(f, v) - 0.045, v - t);
-    if (i === 0) {
-      for (let S = 0; S < 6; S++) {
-        g += 2.397;
-        let A = ze(0.06, 0.151),
-          E = ze(0.12, 0.29),
-          M = x.clone().add(Ue(st(g) * A, E, Je(g) * A)),
-          w = M.clone().lerp(x, 0.48);
-        ((w.y -= 0.022), n([x, w, M], [0.004, 0.0036, 0.0029], c, 4));
-        let R = ze(0.12, 0.24),
-          H = ze(-0.055, 0.15),
-          O = ze(0.015, 0.052);
-        a(M, g, R, H, R * 0.321, O, p, ca([c, c, s, o]), ze(-0.58, 0.58));
-        let F = M.clone().add(Ue(st(g) * R * 0.5, H * 0.5 + O, Je(g) * R * 0.5));
-        n([M, F, M.clone().add(Ue(st(g) * R, H, Je(g) * R))], [0.0024, 0.0016, 5e-4], o, 3);
-      }
-      let y = ze(0.32, 0.53),
-        T = x;
-      for (let S = 0; S < 4; S++) {
-        let A = x.clone().add(Ue(0.11 * st(g) * (1 + S * 0.3), y * (0.57 + 0.14 * S), 0.14 * Je(g) * (1 + S * 0.3)));
-        n([T, A], [0.0023, 0.0023], s, 4);
-        for (let E = 0; E < 3; E++) {
-          let M = (E * jt) / 3 + S * 0.9,
-            w = A.clone().add(Ue(0.03 * st(M), 0.017, 0.03 * Je(M)));
-          (n([A, w], [0.0016, 0.0012], c, 3), h(w, 0.009, 0.017, c));
-        }
-        T = A;
-      }
-    } else if (i === 1) {
-      for (let y = 0; y < 27; y++)
-        ((g += 2.41),
-          a(
-            x,
-            g,
-            ze(0.07, 0.33),
-            ze(0.09, 0.63),
-            ze(0.004, 0.008),
-            ze(0.035, 0.18),
-            [0.39, 0.81, 1, 0.94, 0.82, 0.69, 0.47, 0.26, 0.09, 0.01],
-            ca([d, s, d, l, o]),
-            ze(-0.55, 0.55),
-          ));
-      for (let y = 0; y < 6; y++) {
-        g += 2.399;
-        let T = ze(0.54, 0.86),
-          S = x.clone().add(Ue(st(g) * 0.23, T, Je(g) * 0.23)),
-          A = x.clone().lerp(S, 0.5);
-        ((A.y += 0.07), n([x, A, S], [0.0026, 0.0022, 0.0015], s, 4));
-        for (let E = 0; E < 12; E++) {
-          let M = E * 2.399,
-            w = S.clone().lerp(A, E * 0.026);
-          ((w.x += 0.004 * st(M)),
-            (w.z += 0.004 * Je(M)),
-            h(w, ze(0.004, 0.007), ze(0.011, 0.018), ca([o, [0.86, 0.78, 0.48], c])));
-        }
-      }
-    } else {
-      let y = ze(0.33, 0.59),
-        T = x.clone().add(Ue(0.105 * st(g), y, 0.105 * Je(g)));
-      n([x, T], [0.0038, 0.002], [0.35, 0.22, 0.12], 4);
-      for (let S = 0; S < 5; S++) {
-        g += 2.397;
-        let A = x.clone().lerp(T, 0.36 + 0.154 * S),
-          E = A.clone().add(Ue(0.085 * st(g), ze(0.083, 0.164), 0.085 * Je(g)));
-        n([A, E], [0.0022, 0.0017], s, 4);
-        for (let M = 0; M < 4; M++) {
-          let w = A.clone().lerp(E, 0.16 + M * 0.24);
-          a(w, g + M * 2.41, 0.05, 0.018, 0.008, 0.006, u, ca([s, c]), 0.26);
-        }
-        for (let M = 0; M < 21; M++) {
-          let w = g + (jt * M) / 21,
-            R = ze(0.018, 0.025);
-          a(
-            E,
-            w,
-            R,
-            0.002 + st(w) * 0.005 + ze(-0.004, 0.004),
-            0.0024,
-            0.0017,
-            [0.25, 0.72, 0.96, 0.86, 0.04],
-            [1.22, 1.29, 1.39],
-            ze(-0.27, 0.27),
-          );
-        }
-        h(E, 0.0067, 0.007, [1.25, 0.85, 0.13]);
-      }
-    }
-  }
-  return r();
-}
 function wu() {
   let { stem: i, get: e } = Mu();
   function t(n, a, r, s, o) {
@@ -9483,25 +9272,6 @@ function s2(i) {
     Math.hypot(p - 742.24 * ae, h - 676.87 * ae) < 2 ||
       (t(ca(r), p, Mt(p, h) - 0.05, h, ze(0.22, 0.71), oa(), 54), s(p / ae, h / ae, c, 32, 1.73, 1.29));
   }
-  let d = new ye.ShaderMaterial({
-    uniforms: St,
-    side: ye.DoubleSide,
-    vertexShader: e.vertexShader,
-    fragmentShader:
-      xn +
-      Zn +
-      `
- varying vec3 n,wood;
- varying vec2 st;
- uniform sampler2D low_litter;
- void main(){
-  vec3 N=normalize(n);
-  float k=sunshade(wp)*(.22+.78*abs(dot(N,sun)));
-  float grain=.89+texture2D(low_litter,wp.xz*4.+wp.y*.75).g*.33;
-  vec3 c=wood*grain*(vec3(.81,.84,.85)+vec3(.86,.76,.55)*k);
-  gl_FragColor=vec4(haze(lin(c)*1.5),1.);
- }`,
-  });
   for (let [u, p, h, b] of [
     [674.239, 748.002, 0, 1.7],
     [429.102, 544.094, 1, 1.28],
@@ -9509,7 +9279,8 @@ function s2(i) {
   ]) {
     let g = u * ae,
       m = p * ae + b;
-    (t(O6(h, g, m), g, 0, m, 1, 0, 14), (P1[P1.length - 1].mesh.material = d));
+    let f = buildFind(h, g, m, Mt);
+    (t(f.geometry, g, f.y, m, 1, 0, 16), (P1[P1.length - 1].mesh.material = plants.material));
   }
 }
 function o2(i, e) {
@@ -9609,9 +9380,10 @@ function U1(i, e, t) {
 var D1 = {},
   h2,
   Tu,
-  d2;
+  plants;
 function j6(i) {
   if (D1[i]) return D1[i];
+  if (isPlant(i)) return (D1[i] = { family: plants.family(i), tree: !1, clump: !1 });
   let e = /^(elm|sycamore|pecan|redoak|willow|sapling|dogwood|cedar)_/.test(i),
     t = /rootwad|driftlog/.test(i),
     a = (e ? [20, 173] : t ? [18, 50] : [5.5, 14, 33]).map((r, s) => {
@@ -9620,7 +9392,7 @@ function j6(i) {
         d2: r * r,
         batch: e
           ? [U1(E1(i + "_wood", s), Tu, o), U1(E1(i + "_leaf", s), h2, o)]
-          : [U1(E1(i + (t ? "_wood" : ""), s), t ? Tu : d2, o)],
+          : [U1(E1(i + (t ? "_wood" : ""), s), Tu, o)],
       };
     });
   return (D1[i] = { family: a, tree: e, clump: t });
@@ -9638,6 +9410,7 @@ function Ya(i, e, t, n, a = Xe(0, jt), r = 0) {
     }
   let s = j6(i),
     o = Mt(e, t);
+  if (isPlant(i) && !plants.place(i, e, o, t, n, l2, s)) return;
   if (s.tree && e < 245 * ae && t < 666 * ae) {
     let l = e / ae - 122,
       d = t / ae - 543;
@@ -9666,7 +9439,9 @@ var c2 = [
   [671.139, 741.315],
 ].map(([i, e]) => [i * ae, e * ae]);
 function f2(i) {
-  ((h2 = Su("leaf")), (d2 = Su("plant")), (Tu = Su("bark")));
+  ((h2 = Su("leaf")), (Tu = Su("bark")));
+  plants = makePlants({ St, scene: At, renderer: B1, rt, height: Mt, shade: Au, mobile: matchMedia("(pointer:coarse)").matches });
+  (je.layers.enable(1), je.layers.enable(2));
   let e = ["pecan_a", "sycamore_a", "redoak_a", "elm_a", "cedar_a", "willow_a"];
   for (let t of i) {
     let n = t.k;
@@ -10930,6 +10705,7 @@ function L1(i) {
     je.rotation.set(ea, kn, 0, "YXZ"),
     (St.far.value = ut.y > 22 ? 0.235 : 1),
     S2(ut.x, ut.z, ut.y > 23),
+    plants.update(ut.x, ut.y, ut.z),
     R1(Za, Ht.y),
     F2(Za, Ht.y, je),
     Fm(B1, Zi, Qi, Ht.y, tr || ku % 2 === 0 || (Ua && !!(ha || $a || Cn.size || Yi))),
@@ -11397,6 +11173,7 @@ if (location.hash.startsWith("#lw"))
     spot(i) { $l(i); },
     // x,z in metres, h = eye height above ground (or absolute when abs), yaw/pitch in radians
     look(x, z, h, yaw, pitch, abs) {
+      vi(1);
       ($n(!1), (Pa = !1), ($t = x), (en = z), (er = h), (fo = !0), (tr = !0));
       (ut.set(x, abs ? h : j1(x, z) + h, z), abs && (er = h - j1(x, z)), (kn = yaw), (ea = pitch));
     },
@@ -11405,6 +11182,9 @@ if (location.hash.startsWith("#lw"))
       let p = Qt(t, off), q = Qt(t2, off2, h2);
       (this.look(p.x, p.z, h, 0, 0), Ql(q));
     },
+    // the pose and zoom used for "stand where this was photographed", looking south
+    find(x, z, pitch, zoom) { (H2(x, z, x, z + 10, pitch, 1.48, zoom), uo()); },
+    zoom(k) { vi(k); },
     stage(m) { ((Ke.playing = !1), (Ke.y = m), (Ke.stage = 15.52 + m / 0.3048)); },
     frames: () => ku,
     hold: !0, // no free-running loop: call step() for each frame, or run() to let it play
