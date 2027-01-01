@@ -1,5 +1,8 @@
 import * as ye from "three";
 import "./audio.js";
+import { makeTrees } from "./trees.js";
+import { plantWoods } from "./woods.js";
+import { makeWood } from "./wood.js";
 import { SHADOW as Zn, LIGHT as xn, Camera, stdMat, sunDir, lightUniforms } from "./light.js";
 import { Vector3 as N, Scene as Sr, PerspectiveCamera as Ft, Color as Ee, BoxGeometry as La, BufferGeometry as Ze, Float32BufferAttribute as Ie, Mesh as Ct, Group as xa, MeshLambertMaterial as Li, CylinderGeometry as fi, BufferAttribute as ft } from "three";
 
@@ -5807,168 +5810,6 @@ var vv = (function () {
     },
   };
 })();
-var su = {
-  cedar_a_leaf: {
-    sc: 6.263031636047363,
-    uv: [1, 1],
-    l: [
-      [9e3, 0, 116368, 18e3, 116368, 6017],
-      [1320, 122385, 17414, 1980, 139799, 677],
-    ],
-  },
-  cedar_a_wood: {
-    sc: 5.642330247926712,
-    uv: [4.449999809265137, 15],
-    l: [
-      [1468, 140476, 16294, 6063, 156770, 2301],
-      [146, 159071, 1739, 588, 160810, 231],
-    ],
-  },
-  dogwood_a_leaf: {
-    sc: 3.0339549555063248,
-    uv: [1, 1],
-    l: [
-      [2160, 161041, 28581, 4320, 189622, 1457],
-      [600, 191079, 7963, 900, 199042, 317],
-    ],
-  },
-  dogwood_a_wood: {
-    sc: 2.7267071126699447,
-    uv: [3.069999933242798, 9],
-    l: [
-      [779, 199359, 9389, 3450, 208748, 1318],
-      [320, 210066, 3975, 1332, 214041, 529],
-    ],
-  },
-  driftlog_a_wood: {
-    sc: 1.5587689232110977,
-    uv: [2.609999895095825, 7],
-    l: [
-      [882, 214570, 9550, 4617, 224120, 1780],
-      [217, 225900, 2606, 957, 228506, 369],
-    ],
-  },
-  elm_a_leaf: {
-    sc: 11.916678838157654,
-    uv: [1, 1],
-    l: [
-      [6900, 228875, 86303, 13800, 315178, 4617],
-      [1240, 319795, 16256, 1860, 336051, 637],
-    ],
-  },
-  elm_a_wood: {
-    sc: 11.531514211654663,
-    uv: [6.059999942779541, 22],
-    l: [
-      [2063, 336688, 23509, 8859, 360197, 3325],
-      [168, 363522, 2055, 711, 365577, 288],
-    ],
-  },
-  log_a_wood: {
-    sc: 6.2564220121383665,
-    uv: [5.190000057220459, 20],
-    l: [
-      [11916, 365865, 115367, 42093, 481232, 15631],
-      [2594, 496863, 26358, 7443, 523221, 2673],
-    ],
-  },
-  pecan_a_leaf: {
-    sc: 16.942022630882263,
-    uv: [1, 1],
-    l: [
-      [6900, 525894, 88292, 13800, 614186, 4617],
-      [1240, 618803, 16406, 1860, 635209, 637],
-    ],
-  },
-  pecan_a_wood: {
-    sc: 16.085926592826844,
-    uv: [9.359999656677246, 32],
-    l: [
-      [2078, 635846, 23638, 9210, 659484, 3461],
-      [151, 662945, 1841, 657, 664786, 266],
-    ],
-  },
-  redoak_a_leaf: {
-    sc: 13.980396084022521,
-    uv: [1, 1],
-    l: [
-      [6900, 665052, 86264, 13800, 751316, 4617],
-      [1240, 755933, 16347, 1860, 772280, 637],
-    ],
-  },
-  redoak_a_wood: {
-    sc: 13.476376494598389,
-    uv: [6.980000019073486, 26],
-    l: [
-      [2070, 772917, 23521, 9042, 796438, 3397],
-      [146, 799835, 1742, 630, 801577, 253],
-    ],
-  },
-  rootwad_b_leaf: {
-    sc: 1.520350722682476,
-    uv: [1, 1],
-    l: [
-      [204, 801830, 2623, 408, 804453, 153],
-      [88, 804606, 1156, 132, 805762, 61],
-    ],
-  },
-  rootwad_b_wood: {
-    sc: 1.5450838781237601,
-    uv: [2.609999895095825, 7],
-    l: [
-      [5008, 805823, 62113, 20310, 867936, 7441],
-      [794, 875377, 10460, 2964, 885837, 1091],
-    ],
-  },
-  sapling_a_leaf: {
-    sc: 4.129992502021789,
-    uv: [1, 1],
-    l: [
-      [720, 886928, 9167, 1440, 896095, 497],
-      [240, 896592, 3020, 360, 899612, 137],
-    ],
-  },
-  sapling_a_wood: {
-    sc: 3.688486792755127,
-    uv: [3.5299999713897705, 11],
-    l: [
-      [549, 899749, 6364, 2289, 906113, 885],
-      [72, 906998, 896, 306, 907894, 135],
-    ],
-  },
-  sycamore_a_leaf: {
-    sc: 17.785786426925657,
-    uv: [1, 1],
-    l: [
-      [7200, 908029, 86874, 14400, 994903, 4817],
-      [1240, 999720, 16346, 1860, 1016066, 637],
-    ],
-  },
-  sycamore_a_wood: {
-    sc: 16.91063979320526,
-    uv: [9.819999694824219, 34],
-    l: [
-      [2093, 1016703, 23755, 9195, 1040458, 3461],
-      [169, 1043919, 2087, 714, 1046006, 294],
-    ],
-  },
-  willow_a_leaf: {
-    sc: 8.03606944913864,
-    uv: [1, 1],
-    l: [
-      [6900, 1046300, 90237, 13800, 1136537, 4617],
-      [1240, 1141154, 16445, 1860, 1157599, 637],
-    ],
-  },
-  willow_a_wood: {
-    sc: 7.717973906803131,
-    uv: [5.139999866485596, 18],
-    l: [
-      [1974, 1158236, 22203, 8448, 1180439, 3183],
-      [185, 1183622, 2258, 786, 1185880, 306],
-    ],
-  },
-};
 var Tm = {
   aster_a: {
     sc: 0.4145699419617653,
@@ -6096,8 +5937,8 @@ async function Cm() {
   St.low_sky_dome.value.wrapT = ye.ClampToEdgeWrapping;
 }
 function E1(i, e = 0) {
-  let t = su[i] || Tm[i],
-    n = T1[su[i] ? "trees.bin" : "plants.bin"];
+  let t = Tm[i],
+    n = T1["plants.bin"];
   if (!t) throw Error(i);
   let [a, r, s, o, c, l] = t.l[zt(e, t.l.length - 1)],
     d = new Uint8Array(a * 16),
@@ -8705,32 +8546,18 @@ function Gl(i, e = !1) {
         (r.setAttribute("color", new ye.Float32BufferAttribute(o, 3)), t.push(r));
       }
     }));
-  let n = hn(A1(t), stdMat(St, { vertexColors: !0, map: e ? qa.bark_dead : null }));
+  let n = hn(A1(t), stdMat(St, { vertexColors: !0 }));
   return (xu.push(n), n);
 }
 function Vl(i = 0, e = 0, t = 0, n = 0) {
   let a = new ye.Group();
   return (a.position.set(i, e, t), (a.rotation.y = n), a);
 }
-function t2(i, e, t, n = 0) {
-  let a = Vl(),
-    r = Qt(i, e, n),
-    s = Qt(i + 1.6, e + Math.sign(e) * t, n - 0.13);
-  Yn(a, r, s, 0.164, 0.305, 5849913, 10);
-  for (let c = 0; c < 9; c++) {
-    let l = c * 0.69,
-      d = r.clone().add(Ue(0.09 * st(l), Je(l) * 0.147, -0.105 * st(l))),
-      u = s.clone().add(Ue(0.18 * st(l), Je(l) * 0.284, -0.204 * st(l)));
-    Yn(a, d, u, 0.015, 0.021, vn([7954506, 3746080, 4731686]), 4);
-  }
-  for (let c = 0; c < 7; c++) {
-    let l = r.clone().lerp(s, Xe(0.25, 0.95)),
-      d = l.clone().add(Ue(Xe(-1, 1), Xe(0.3, 0.89), Xe(-0.65, 0.65)));
-    (Yn(a, l, d, 0.08, 0.03, 6506808, 5),
-      Yn(a, d.clone().lerp(l, 0.4), d.clone().add(Ue(0.2, 0.15, -0.18)), 0.035, 0.01, 8677455, 4));
-  }
-  let o = Gl(a, !0);
-  return (a2.push(o), r);
+function t2(i, e, t, n = 0, top) {
+  let r = Qt(i, e, n),
+    s = Qt(i + 1.6, e + Math.sign(e) * t, n - 0.13),
+    o = Wood.log(r, s, top || i % 3 ? "log" : "snag", top, i % 2 === 1);
+  return (a2.push(o), xu.push(o), r);
 }
 function gu(i, e, t, n, a) {
   let r = e2(ye, i);
@@ -8796,9 +8623,9 @@ function i2() {
     34,
     1087,
   );
-  let s = t2(1192, -3.44, 4.95, 0.115);
-  (s.lerp(Qt(1193.6, -8.39, -0.015), 0.082),
-    (s.y += 0.18),
+  let s = Qt(1192, -3.44, 0.115).lerp(Qt(1193.6, -8.39, -0.015), 0.082);
+  ((s.y += 0.18),
+    t2(1192, -3.44, 4.95, 0.115, s),
     gu("turtle", s, 1.65, -2.2, !0),
     Vr(
       "Red-eared slider",
@@ -8811,12 +8638,15 @@ function i2() {
       1,
     ));
   let o = Qt(1408, 3.67, 1.97),
-    c = Vl(),
     l = Qt(1404, 8.5, -0.25);
-  (Yn(c, l, o, 0.21, 0.056, 6177842, 8),
-    Yn(c, o.clone().lerp(l, 0.46), o.clone().add(Ue(1, 0.2, 1.28)), 0.1, 0.03, 7690048),
-    Yn(c, o.clone().lerp(l, 0.72), o.clone().add(Ue(0.4, 0.63, 2.5)), 0.088, 0.018, 5652530),
-    Gl(c, !0),
+  (xu.push(
+    Trees.snag([
+      [l, o.clone().add(Ue(0, -0.03, 0)), 0.15, 0.03],
+      [o.clone().lerp(l, 0.46), o.clone().add(Ue(1, -0.5, 1.28)), 0.07, 0.012],
+      [o.clone().lerp(l, 0.72), o.clone().add(Ue(-1.1, 0.75, -1.5)), 0.062, 0.01],
+      [o.clone().lerp(l, 0.25), o.clone().add(Ue(-0.5, 0.35, 0.3)), 0.03, 0.006],
+    ]),
+  ),
     gu("kingfisher", o, 1.56, 0.63, !1),
     Vr(
       "Belted kingfisher",
@@ -9089,102 +8919,23 @@ function O6(i, e, t) {
   }
   return r();
 }
-function wu() {
-  let { stem: i, get: e } = Mu();
-  function t(n, a, r, s, o) {
-    let c = [n],
-      l = [s],
-      d = o >= 2 ? 4 : 3,
-      u = ca([ka, [0.58, 0.53, 0.48], [0.92, 0.89, 0.76]]);
-    for (let h = 1; h <= d; h++)
-      (a.add(Ue(ze(-0.17, 0.17), ze(-0.08, 0.22), ze(-0.17, 0.17))).normalize(),
-        c.push(c[h - 1].clone().addScaledVector(a, r / d)),
-        l.push(h === d ? 0.0024 : s * Math.pow(1 - h / d, 0.78)));
-    if ((i(c, l, u, o > 1 ? 6 : 3), o < 1)) return;
-    let p = oa();
-    for (let h = 0; h < (o > 1 ? 4 : 3); h++) {
-      p += 2.36;
-      let b = 1 + (h % (d - 1)),
-        g = c[b].clone().lerp(c[b + 1], ze(0, 0.5)),
-        m = c[b + 1].clone().sub(c[b]).normalize();
-      (m
-        .multiplyScalar(ze(0.46, 0.85))
-        .add(Ue(st(p), ze(0, 0.89), Je(p)))
-        .normalize(),
-        t(g, m, r * ze(0.32, 0.55), s * ze(0.23, 0.49), o - 1));
-    }
-  }
-  for (let n = 0; n < 3; n++) {
-    let a = (jt / 3) * n + ze(-0.43, 0.43),
-      r = st(a),
-      s = Je(a);
-    t(Ue(0.11 * r, -0.18, 0.11 * s), Ue(r * 0.32, 1, s * 0.32).normalize(), ze(4.8, 7.4), ze(0.09, 0.17), 3);
-  }
-  for (let n = 0; n < 9; n++) {
-    let a = oa(),
-      r = st(a),
-      s = Je(a),
-      o = ze(0.59, 1.4);
-    i([Ue(0, 0.49, 0), Ue(0.24 * r, 0.09, 0.24 * s), Ue(r * o, -0.19, s * o)], [0.142, 0.102, 0.031], ka, 5);
-  }
-  return e();
-}
+// the tree that holds the hanging nest, and the nest itself (origin = nest centre)
+var NEST = (() => {
+  let p = [
+    { pts: [[-1.49, -2.12, 0.01], [-1.33, -0.79, 0.13], [-1.42, -0.28, 0.22], [-1.34, 0.35, 0.09], [-1.53, 1.43, -0.04], [-1.39, 2.2, 0.14], [-1.55, 3.1, 0.1]], r: [0.085, 0.066, 0.055, 0.045, 0.03, 0.014, 0.003], side: 13, from: 0.5, len: 1.1 },
+    { pts: [[-1.42, -0.28, 0.22], [-1.06, -0.076, 0.07], [-0.73, -0.026, 0.12], [-0.47, 0.083, 0.044], [-0.25, 0.048, 0.015], [-0.092, 0.084, 0.005]], r: [0.027, 0.02, 0.016, 0.013, 0.011, 0.009], side: 7, from: 0.25, len: 0.34 },
+  ];
+  for (let s of [-1, 1])
+    p.push(
+      { pts: [[-0.092, 0.084, 0.005], [-0.059, 0.077, 0.051 * s], [0.022, 0.072, 0.069 * s], [0.154, 0.087, 0.11 * s], [0.24, 0.145, 0.16 * s], [0.44, 0.209, 0.21 * s], [0.71, 0.37, 0.28 * s]], r: [0.009, 0.008, 0.007, 0.006, 0.005, 0.0035, 0.0015], side: 5, from: 0.5, len: 0.24 },
+      { pts: [[0.154, 0.087, 0.11 * s], [0.23, 0.079, 0.14 * s], [0.43, 0.067, 0.16 * s], [0.6, 0.073, 0.18 * s]], r: [0.0042, 0.0035, 0.0025, 0.0012], side: 3, from: 0.4, len: 0.14 },
+      { pts: [[-0.47, 0.083, 0.044], [-0.418, 0.173, -0.047 * s], [-0.36, 0.324, -0.126 * s], [-0.3, 0.522, -0.134 * s]], r: [0.009, 0.006, 0.004, 0.0015], side: 3, from: 0.4, len: 0.16 },
+    );
+  return p;
+})();
 function z6() {
   let { stem: i, get: e } = Mu(),
     t = (s, o, c) => Ue(s, o, c);
-  (i(
-    [
-      t(-1.49, -2.12, 0.01),
-      t(-1.33, -0.79, 0.13),
-      t(-1.42, -0.28, 0.22),
-      t(-1.34, 0.35, 0.09),
-      t(-1.53, 1.43, -0.04),
-      t(-1.39, 1.96, 0.14),
-    ],
-    [0.094, 0.072, 0.051, 0.042, 0.02, 0.002],
-    ka,
-    8,
-  ),
-    i(
-      [
-        t(-1.42, -0.28, 0.22),
-        t(-1.06, -0.076, 0.07),
-        t(-0.73, -0.026, 0.12),
-        t(-0.47, 0.083, 0.044),
-        t(-0.25, 0.048, 0.015),
-        t(-0.092, 0.084, 0.005),
-      ],
-      [0.033, 0.029, 0.024, 0.015, 0.012, 0.009],
-      ka,
-      7,
-    ));
-  for (let s of [-1, 1])
-    (i(
-      [
-        t(-0.092, 0.084, 0.005),
-        t(-0.059, 0.077, 0.051 * s),
-        t(0.022, 0.072, 0.069 * s),
-        t(0.154, 0.087, 0.11 * s),
-        t(0.24, 0.145, 0.16 * s),
-        t(0.44, 0.209, 0.21 * s),
-        t(0.61, 0.37, 0.26 * s),
-      ],
-      [0.009, 0.008, 0.007, 0.006, 0.005, 0.003, 0.001],
-      ka,
-      6,
-    ),
-      i(
-        [t(0.154, 0.087, 0.11 * s), t(0.23, 0.079, 0.14 * s), t(0.43, 0.067, 0.16 * s), t(0.53, 0.073, 0.167 * s)],
-        [0.004, 0.003, 0.002, 6e-4],
-        _u,
-        4,
-      ),
-      i(
-        [t(-0.47, 0.083, 0.044), t(-0.418, 0.173, -0.047 * s), t(-0.36, 0.324, -0.126 * s), t(-0.3, 0.522, -0.134 * s)],
-        [0.01, 0.006, 0.003, 0.001],
-        ka,
-        5,
-      ));
   function n(s, o, c = 0) {
     let l = (0.082 - 0.013 * s) * Math.sqrt(1 - (1 - s) ** 2) + c;
     return t(Math.cos(o) * l, (s - 0.45) * 0.121 + 0.011 * Math.cos(2 * o) * s, Math.sin(o) * l);
@@ -9260,13 +9011,15 @@ function s2(i) {
       `
  varying vec3 n,wood;
  varying vec2 st;
- uniform sampler2D low_bark_dead,low_bark_elm;
+ uniform sampler2D low_bark_smooth;
  void main(){
   vec3 N=normalize(n);
-  vec3 tex=mix(texture2D(low_bark_dead,st).rgb,texture2D(low_bark_elm,st*2.3).rgb,.36);
-  float k=sunshade(wp)*max(0.,dot(N,sun));
-  vec3 c=tex*wood*(vec3(.64,.64,.68)+vec3(1.26,1.04,.7)*k);
-  gl_FragColor=vec4(haze(lin(c)*1.5),1.);
+  vec3 V=normalize(cameraPosition-wp);if(dot(N,V)<0.)N=-N;
+  float grain=lum(tex3(low_bark_smooth,st*vec2(4.,1.3)))/.16;
+  vec3 a=lin(mix(vec3(.47,.41,.34),wood*.6,.6))*mix(1.,clamp(grain,.3,2.2),.7);
+  float rim=pow(max(0.,dot(-V,sun)),3.)*pow(1.-max(dot(N,V),0.),2.);
+  vec3 c=surf(a,N,V,.8,.75,sunshade(wp+N*.01))+sunColor*a*rim*1.5;
+  gl_FragColor=vec4(haze(c),1.);
  }`,
   });
   function t(u, p, h, b, g = 1, m = 0, f = 90) {
@@ -9280,7 +9033,7 @@ function s2(i) {
   let n = 622.566 * ae,
     a = 659.97 * ae;
   t(z6(), n, Mt(n, a) + 1.37, a + 1.35, 1, 0, 21);
-  let r = [wu(), wu(), wu()];
+  { let g = Trees.snag(NEST, 3, Ue(n, Mt(n, a) + 1.37, a + 1.35)); P1.push({ mesh: g, x: n, z: a, d2: 1600 }); }
   for (let [u, p, h] of [
     [620.3, 663, 0.91],
     [625.4, 663.9, 1.35],
@@ -9317,7 +9070,7 @@ function s2(i) {
   ]) {
     let b = u * ae,
       g = p * ae;
-    t(ca(r), b, Mt(b, g) - 0.13, g, h, oa(), h > 0.7 ? 145 : 75);
+    i(h > 0.7 ? "clump" : "dogwood", b, g, h > 0.7 ? 5 + h * 3.6 : 2.4 + h * 3.5, oa(), 0.13);
   }
   for (let [u, p, h, b] of [
     ["elm", 523.9, 614.5, 13],
@@ -9481,7 +9234,7 @@ function s2(i) {
     let p = ze(737, 744) * ae,
       h = ze(671, 678) * ae;
     Math.hypot(p - 742.24 * ae, h - 676.87 * ae) < 2 ||
-      (t(ca(r), p, Mt(p, h) - 0.05, h, ze(0.22, 0.71), oa(), 54), s(p / ae, h / ae, c, 32, 1.73, 1.29));
+      (i(ca(["dogwood", "dogwood", "sapling"]), p, h, ze(2, 4.6), oa(), 0.05), s(p / ae, h / ae, c, 32, 1.73, 1.29));
   }
   let d = new ye.ShaderMaterial({
     uniforms: St,
@@ -9515,7 +9268,9 @@ function s2(i) {
 function o2(i, e) {
   for (let t of P1) t.mesh.visible = (t.x - i) ** 2 + (t.z - e) ** 2 < t.d2;
 }
-var l2 = [],
+var Trees,
+  Wood,
+  l2 = [],
   Ja = new ye.Object3D();
 function Su(i) {
   let e = `
@@ -9536,7 +9291,7 @@ function Su(i) {
  wp.x+=(gust+flutter*.42)*detail.x*detail.x*${i === "plant" ? ".066" : ".145"};
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
  }`,
-    t = { ...St, diffuse: { value: i === "plant" ? qa.plants : qa.leaves } },
+    t = { ...St, diffuse: { value: qa.plants } },
     n = new ye.ShaderMaterial({
       uniforms: t,
       side: ye.DoubleSide,
@@ -9549,21 +9304,10 @@ function Su(i) {
  varying vec2 st;
  varying vec4 info;
  varying float tone;
- uniform sampler2D diffuse,low_bark_dead,low_bark_elm,low_bark_sycamore;
+ uniform sampler2D diffuse;
  void main(){
  vec3 V=normalize(cameraPosition-wp);vec3 N=normalize(n);
  float s=sunshade(wp);
- ${
- i === "bark"
-   ? `
- float k=info.w*255.;
- vec3 a=texture2D(low_bark_elm,st).rgb;
- if(k<.5)a=texture2D(low_bark_sycamore,st).rgb;
- if(k>3.5)a=texture2D(low_bark_dead,st).rgb;
- float d=max(0.,dot(N,sun));
- vec3 color=a*(vec3(.52,.54,.56)+s*d*vec3(1.14,.96,.68))*(.59+.52*info.z);
- `
-   : `
  vec4 t=texture2D(diffuse,st);
  if(t.a<.29)discard;
  ${
@@ -9582,8 +9326,7 @@ t.rgb=mix(t.rgb,vec3(.97,.98,1.),.84);
  a*=mix(vec3(.9,.98,1.),vec3(1.21,.99,.77),tone);
  vec3 color=a*(vec3(.53,.56,.60)*(.88+.20*N.y)+s*(vec3(.39,.32,.23)+vec3(1.04,.92,.61)*lit+vec3(.86,.64,.31)*through*through))*ao;
  color+=a*.126*through;color=mix(color,vec3(1.)-exp(-1.26*color),.40);
- `
- }
+
  color*=.72+.28*smoothstep(water-.06,water+.18,wp.y);
  gl_FragColor=vec4(haze(lin(color)*1.5),1.);
  }`,
@@ -9596,7 +9339,7 @@ t.rgb=mix(t.rgb,vec3(.97,.98,1.),.84);
       colorWrite: !1,
       fragmentShader:
         "varying vec2 st;uniform sampler2D diffuse;void main(){" +
-        (i === "bark" ? "" : "if(texture2D(diffuse,st).a<.4)discard;") +
+        "if(texture2D(diffuse,st).a<.4)discard;" +
         "gl_FragColor=vec4(1.);}",
     })),
     n
@@ -9607,23 +9350,10 @@ function U1(i, e, t) {
   return ((n.frustumCulled = !1), (n.count = 0), n.instanceMatrix.setUsage(ye.DynamicDrawUsage), At.add(n), n);
 }
 var D1 = {},
-  h2,
-  Tu,
   d2;
 function j6(i) {
   if (D1[i]) return D1[i];
-  let e = /^(elm|sycamore|pecan|redoak|willow|sapling|dogwood|cedar)_/.test(i),
-    t = /rootwad|driftlog/.test(i),
-    a = (e ? [20, 173] : t ? [18, 50] : [5.5, 14, 33]).map((r, s) => {
-      let o = e ? (s === 0 ? 28 : 390) : t ? 85 : 520;
-      return {
-        d2: r * r,
-        batch: e
-          ? [U1(E1(i + "_wood", s), Tu, o), U1(E1(i + "_leaf", s), h2, o)]
-          : [U1(E1(i + (t ? "_wood" : ""), s), t ? Tu : d2, o)],
-      };
-    });
-  return (D1[i] = { family: a, tree: e, clump: t });
+  return (D1[i] = { family: [5.5, 14, 33].map((r, s) => ({ d2: r * r, batch: [U1(E1(i, s), d2, 520)] })) });
 }
 function Ya(i, e, t, n, a = Xe(0, jt), r = 0) {
   if (e > 650 && e < 1180 && t > 811 && t < 1145)
@@ -9636,7 +9366,9 @@ function Ya(i, e, t, n, a = Xe(0, jt), r = 0) {
         break;
       }
     }
-  let s = j6(i),
+  let wood = /^(elm|sycamore|pecan|redoak|willow|clump|sapling|dogwood|brush|cedar)(_|$)/.exec(i),
+    dead = /^(rootwad|driftlog|sticks|stump)(_|$)/.exec(i),
+    s = wood ? { tree: !0 } : dead ? {} : j6(i),
     o = Mt(e, t);
   if (s.tree && e < 245 * ae && t < 666 * ae) {
     let l = e / ae - 122,
@@ -9653,7 +9385,9 @@ function Ya(i, e, t, n, a = Xe(0, jt), r = 0) {
       mt((e / ae - 251) * 0.755 - (t / ae - 448) * 0.656) < 11)
   )
     return;
-  let c = s.tree ? n / s.family[0].batch[1].geometry.userData.height : n;
+  if (dead) return Wood.add(dead[1], e, t, n, a);
+  if (wood) return Trees.add(wood[1], e, o - r, t, n, a);
+  let c = n;
   l2.push({ x: e, y: o - r, z: t, scale: c, angle: a, g: s });
 }
 var c2 = [
@@ -9666,7 +9400,10 @@ var c2 = [
   [671.139, 741.315],
 ].map(([i, e]) => [i * ae, e * ae]);
 function f2(i) {
-  ((h2 = Su("leaf")), (d2 = Su("plant")), (Tu = Su("bark")));
+  Trees = makeTrees({ St, scene: At, renderer: B1, camera: je, tex: qa, mobile: matchMedia("(pointer:coarse)").matches });
+  At.userData.trees = Trees;
+  Wood = makeWood({ St, scene: At, tex: qa, bytes: T1["wood.bin"], decoder: qi, ground: Mt });
+  d2 = Su("plant");
   let e = ["pecan_a", "sycamore_a", "redoak_a", "elm_a", "cedar_a", "willow_a"];
   for (let t of i) {
     let n = t.k;
@@ -9735,6 +9472,8 @@ function f2(i) {
       (o > 18 && Bn() < 0.45) || Ya(c, a, r, Xe(0.55, 1.23), Xe(0, jt), 0.062);
     }
   (H6(), s2(Ya));
+  plantWoods({ T: Trees, add: (k, x, z, h, sink) => Ya(k, x, z, h, ze(0, jt), sink), along: An, rt, cell: ae, ground: Mt, trees: i, spots: c2 });
+  Trees.finish();
 }
 var u2 = [],
   la;
@@ -9787,6 +9526,8 @@ function H6() {
 var G6 = new ye.Color();
 function p2(i, e, t, n) {
   o2(i, e);
+  Trees.update(i, e, n);
+  Wood.update(i, e, n);
   let a = Object.values(D1);
   for (let r of a) for (let s of r.family) for (let o of s.batch) o.count = 0;
   for (let r of l2) {
@@ -9979,10 +9720,12 @@ function M2() {
 var m2 = -999,
   g2 = -999,
   v2 = !1,
+  lensSeen = 0,
   x2 = 0;
 function S2(i, e, t = !1) {
   let n = je.rotation.y;
-  if (ln(m2 - i, g2 - e) < 2.4 && v2 === t && mt(x2 - n) < 0.175) return;
+  if (ln(m2 - i, g2 - e) < 2.4 && v2 === t && mt(x2 - n) < 0.175 && lensSeen === je.fov) return;
+  lensSeen = je.fov;
   x2 = n;
   let a = -Je(n),
     r = -st(n),
@@ -11407,6 +11150,13 @@ if (location.hash.startsWith("#lw"))
     },
     stage(m) { ((Ke.playing = !1), (Ke.y = m), (Ke.stage = 15.52 + m / 0.3048)); },
     frames: () => ku,
+    // tree specimens on the open lake bed, five at a time from number i
+    spec(i, d = 15, n = 5, h = 1.6) {
+      let T = At.userData.trees, x = 668 * ae, z = 672 * ae, w = d * 0.52;
+      T.lone(T.fams.slice(i, i + n).map((f, k) => [x + (k - (n - 1) / 2) * w, Mt(x, z) - 0.1, z - d, f.v]));
+      m2 = -999;
+      this.look(x, z, h, 0, 0.2);
+    },
     hold: !0, // no free-running loop: call step() for each frame, or run() to let it play
     step(n = 1) { for (let k = 0; k < n; k++) L1(O1 + 33); },
     run() { this.hold && ((this.hold = !1), requestAnimationFrame(L1)); },
