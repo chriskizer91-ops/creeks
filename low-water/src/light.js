@@ -36,7 +36,7 @@ float shTap(sampler2D m,vec3 l,vec2 o,float soft){
 float sunFarShade(vec3 p){
  vec3 l=(toSunFar*vec4(p+vec3(0.,.16,0.),1.)).xyz*.5+.5;
  float edge=smoothstep(.42,.5,max(abs(l.x-.5),abs(l.y-.5)));
- if(edge>.999)return .8;
+ if(edge>.999||l.z>.9995)return .8;
  return mix(shTap(depthFar,l-vec3(0.,0.,.0006),vec2(0.),.0004),.8,edge);
 }
 float sunshade(vec3 p){
