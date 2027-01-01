@@ -18,6 +18,13 @@ export const VIEWS = {
   p08: "L.look(197*1.52,406*1.52,40,Math.atan2(197-374,406-351),-.2)", rings: "L.creek(918,2.2,1.1,921,1,-.3);let p=L.along(921,1);for(let i=0;i<3;i++){let q=L.along(919.4+i*1.3,1.1-i*.9);L.ring(q[0],q[1],L.St.time.value-1.6+i*.55)}", p07: "L.stage(1.2);L.look(252.2*1.52,451.5*1.52,12.25,Math.atan2(252.2-305,451.5-510),-.285)", p00: "L.look(700*1.52,640*1.52,1.5,Math.atan2(700-676,640-672),-.05);document.getElementById('lakeMode').click()",
   floodMax: "L.stage(2.9);L.look(880*1.52,760*1.52,45,2.2,-.45)", floodMaxB: "L.stage(2.9);L.creek(700,2,1.5,745,0)", high2: "L.look(700*1.52,700*1.52,70,1.2,-.5)",
   lakeFull: "document.getElementById('lakeMode').click();L.spot(4)", leaves: "L.creek(918,2.2,1.1,921,1,-.3)", floodB: "L.stage(1.6);L.creek(1010,0,1.5,1060,0)", gaugeB: "L.creek(1078,-1,1.5,1068,3.5,1.6)", sky: "L.look(690*1.52,690*1.52,2,-1.2,.35)",
+  // the animals, close: orbit(find, distance, height, angle, fov)
+  heron3: "L.orbit(0,3,.9,1.1,28)", heronF: "L.orbit(0,6,1.3,.1,16)", heronB: "L.orbit(0,8,1.5,-1.9,14)", heronZ: "L.orbit(0,8,.7,-1.35,15)",
+  turtle1: "L.orbit(2,1.6,.75,1.5,26)", turtleB: "L.orbit(2,1.8,.9,-1.2,26)", turtleZ: "L.orbit(2,3,1,.8,16)",
+  king1: "L.orbit(3,1.7,.2,1.4,22)", kingB: "L.orbit(3,2,.3,-1.6,22)", kingZ: "L.orbit(3,1.1,.1,.5,20)",
+  fish: "L.creek(924.5,1.2,1.3,925.8,-.3,-.5);L.zoom(40)", fish2: "L.creek(683,2.5,1.2,683.5,0,-.3);L.zoom(32)",
+  deer: "L.look(648*1.52,700*1.52,1.6,Math.atan2(648-620,700-673),-.01);L.zoom(14)", deerW: "L.look(648*1.52,700*1.52,1.6,Math.atan2(648-620,700-673),-.01)",
+  vulture: "L.look(670*1.52,690*1.52,1.6,Math.atan2(670-682,690-668),.95);L.zoom(50)",
 };
 const [, , file, out, list = "title,heron", ...o] = process.argv;
 const opt = (k, d) => (o.includes(k) ? Number(o[o.indexOf(k) + 1]) : d);
