@@ -1,7 +1,7 @@
 // node tools/shots.mjs page.html outPrefix view[,view...] [--w 1280 --h 720 --scale 1]
 // Views run in parallel browsers. VIEWS below are the reference camera positions.
+import fs from "fs";
 import { createRequire } from "module";
-import { execSync } from "child_process";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 export const VIEWS = {
@@ -16,7 +16,7 @@ export const VIEWS = {
 };
 const [, , file, out, list = "title,heron", ...o] = process.argv;
 const opt = (k, d) => (o.includes(k) ? Number(o[o.indexOf(k) + 1]) : d);
-const w = opt("--w", 1280), h = opt("--h", 720), scale = opt("--scale", 1), wait = opt("--frames", 6);
+const w = opt("--w", 1280), h = opt("--h", 720), scale = opt("--scale", 1), wait = opt("--frames", 1);
 const names = list === "all" ? Object.keys(VIEWS) : list.split(",");
 const lanes = Math.min(opt("--lanes", 3), names.length);
 const groups = Array.from({ length: lanes }, (_, i) => names.filter((_, j) => j % lanes === i));
@@ -28,7 +28,7 @@ await Promise.all(groups.map(async (g) => {
   p.on("pageerror", (e) => errs.add("PAGE " + e.message + "\n" + (e.stack || "").slice(0, 400)));
   await p.goto("file://" + file + "#lw");
   await p.waitForFunction(() => window.gameReady, null, { timeout: 90000 }).catch(() => errs.add("not ready"));
-  const settle = async (n) => { const f = await p.evaluate(() => __lw.frames()); await p.waitForFunction((t) => __lw.frames() >= t, f + n, { timeout: 90000 }); };
+  const settle = (n) => p.evaluate((n) => __lw.step(n), n);
   // the title view has to come first: play() leaves it
   for (const v of g.sort((a) => (a === "title" ? -1 : 1))) {
     try {
@@ -37,9 +37,10 @@ await Promise.all(groups.map(async (g) => {
         const js = VIEWS[v] ?? v;
         await p.evaluate((js) => { const L = window.__lw; if (!js.includes("stage")) L.stage(0); (0, eval)("(L=>{" + js + "})")(L); }, js);
       }
-      if (!o.includes("--ui") && v !== "title") await p.addStyleTag({ content: "#play{display:none!important}" });
       await settle(wait);
-      await p.screenshot({ path: `${out}_${VIEWS[v] === undefined ? "custom" : v}.png`, timeout: 60000 });
+      const path = `${out}_${VIEWS[v] === undefined ? "custom" : v}.png`;
+      if (o.includes("--ui")) await p.screenshot({ path, timeout: 60000 });
+      else fs.writeFileSync(path, Buffer.from((await p.evaluate(() => __lw.png())).split(",")[1], "base64"));
     } catch (e) { errs.add(v + ": " + e.message.slice(0, 300)); }
   }
   await b.close();

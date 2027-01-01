@@ -10907,14 +10907,17 @@ function Q6() {
 function Du() {
   _e("book").innerHTML = Rn("book") + " " + $i() + " / " + Nt.length;
 }
+function nextFrame() {
+  window.__lw?.hold || requestAnimationFrame(L1);
+}
 function L1(i) {
   let e = wt((i - O1) / 1e3, 0.001, 0.12);
   if (((O1 = i), document.hidden || !_e("atlas").hidden)) {
-    requestAnimationFrame(L1);
+    nextFrame();
     return;
   }
   if (Ua && (_e("photo").open || (!_e("drawer").hidden && !_e("waterInfo")))) {
-    requestAnimationFrame(L1);
+    nextFrame();
     return;
   }
   ((Za += e),
@@ -10940,7 +10943,7 @@ function L1(i) {
       (_e("start").innerHTML = "Start walking " + Rn("arrow")),
       (window.gameReady = !0)),
     ku === 21 && Za > 1.25 && !Xr && ((Xr = !0), z1()),
-    requestAnimationFrame(L1));
+    nextFrame());
 }
 function G1() {
   (Cn.clear(), (ha = Yi = null), (Jl = Yl = 0), (_e("nub").style.transform = ""));
@@ -11404,4 +11407,8 @@ if (location.hash.startsWith("#lw"))
     },
     stage(m) { ((Ke.playing = !1), (Ke.y = m), (Ke.stage = 15.52 + m / 0.3048)); },
     frames: () => ku,
+    hold: !0, // no free-running loop: call step() for each frame, or run() to let it play
+    step(n = 1) { for (let k = 0; k < n; k++) L1(O1 + 33); },
+    run() { this.hold && ((this.hold = !1), requestAnimationFrame(L1)); },
+    png() { return _e("game").toDataURL("image/png"); },
   };
