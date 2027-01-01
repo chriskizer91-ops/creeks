@@ -11,6 +11,8 @@ A walkable 3D creek (Waxahachie Creek / Buffalo Creek Wetland, Texas) on New Yea
 - Ground (`src/ground.js`): `groundY(x,z)` (= `Mt`) is the one height function: B-spline over the 1.52 m grid plus small relief near the creek. `GROUND_Y` is the same function in GLSL; keep the two in step. Drawn as 8 nested grids around the viewer, `updateGround(x,z)` every frame. `zones()` decides what lies where, `looseAt()` is its short JS copy for loose leaves and pebbles. `WET` has wet margin, light loss under water and warm bounce light; stones use it too.
 - Loose things (`src/stones.js`): placed stones (creek, limestone, riprap, dam face) with 3 levels of detail, and fields of leaves, twigs and pebbles recycled around the viewer.
 - Rebuild ground assets: `python3 tools/ground.py <2k jpgs> <aerial>` and `node tools/stones.mjs <gltf folder> <forest_leaves_03 8k jpg>`.
+- `src/water.js` all water (creek, Heron Lake, spillway pool, Bardwell Lake) in one shader: animated slope tile with slope variance in its mips, one HDR mirror pass that serves the nearest sheet, ground heights from a texture sampled with `Mt()`. Output is premultiplied (`alpha = 1 - T*(1-F)`), so the drowned ground shows through.
+- `src/built.js` bridge, gauge, outlet, intake tower, spillway, blinds, trailhead. `Kit` makes bevelled boxes, tubes, walls and sheets; materials are `concrete`, `wood`, `metal`, `asphalt` with rain streaks, rust, splash dirt and a high-water line. `tools/water_tex.py` makes the `s_*` and `w_*` textures.
 
 ## Look
 Ground truth is the winter photographs inside the atlas: bare grey-brown trees, tan grass, brown leaf litter, olive water, clear low sun. Muted colours, no painted look.
@@ -20,3 +22,4 @@ Sky: Poly Haven "Autumn Field (Pure Sky)".
 Ground (Poly Haven): ganges_river_pebbles, brown_mud_03, forest_leaves_03, leaves_forest_ground, withered_grass, gravel_floor_02, river_small_rocks.
 Stones (Poly Haven): namaqualand_stones_01, namaqualand_boulder_05, namaqualand_boulders_01, namaqualand_rocks_01. Single leaves are cut from forest_leaves_03.
 Public domain: aerial photograph of the site, USDA NAIP 2024 (g_air.webp, recoloured for winter).
+Water and built things: Poly Haven "Concrete Layers 02", "Rough Wood", "Asphalt 02", "Rusty Metal 02" (`s_*`), "Forest Floor" (leaves cut out and browned, `w_leaves`); `w_film` is generated.

@@ -3,6 +3,8 @@ import "./audio.js";
 import { SHADOW as Zn, LIGHT as xn, Camera, stdMat, sunDir, lightUniforms } from "./light.js";
 import { initHeights, groundY, buildGround, updateGround } from "./ground.js";
 import { buildStones, updateStones } from "./stones.js";
+import { initWater } from "./water.js";
+import { bridge, outlet, intake, spillway, blind, trailhead } from "./built.js";
 import { Vector3 as N, Scene as Sr, PerspectiveCamera as Ft, Color as Ee, BoxGeometry as La, BufferGeometry as Ze, Float32BufferAttribute as Ie, Mesh as Ct, Group as xa, MeshLambertMaterial as Li, CylinderGeometry as fi, BufferAttribute as ft } from "three";
 
 var ym = {
@@ -6245,11 +6247,9 @@ function Pm() {
     (i.renderOrder = -20),
     (At.background = new ye.Color(0.5, 0.6, 0.7)));
 }
-var ou = new ye.WebGLRenderTarget(640, 350, { depthBuffer: !0, type: ye.HalfFloatType }),
-  lens,
-  Hr = new ye.PerspectiveCamera(),
+var lens,
+  lake3, // water.js
   Gr,
-  oo,
   Qn,
   co = (383.2 - 376.14) * 0.3048;
 function Um(i, e) {
@@ -6258,163 +6258,17 @@ function Um(i, e) {
   return t >= 598 && t <= 748 && n >= 600 && n <= 769;
 }
 function lu() {
-  return ((Qn.visible = !Qn.visible), (cu = !1), Qn.visible);
+  return ((Qn.visible = !Qn.visible), lake3.stale(), Qn.visible);
 }
 function Dm() {
-  let i = [],
-    e = [],
-    t = [];
-  for (let h = 409; h < 1115; h += 2)
-    for (let b = 208; b < 850; b += 2) {
-      let g = ((h + 1) * 1e3 + b + 1) * 6;
-      if (rt[g + 2] > 190) continue;
-      let m = i.length / 3;
-      for (let [f, v] of [
-        [b, h],
-        [b, h + 2],
-        [b + 2, h + 2],
-        [b + 2, h],
-      ])
-        (i.push(f * ae, 0, v * ae), e.push(Yt((v * 1e3 + f) * 6), 0, 0));
-      t.push(m, m + 1, m + 2, m, m + 2, m + 3);
-    }
-  let n = {
-      ...St,
-      ref: { value: ou.texture },
-      res: { value: new ye.Vector2(1, 1) },
-      rings: { value: Array.from({ length: 6 }, () => Ue(0, 0, -5)) },
-      pool: { value: 0 },
-    },
-    a = new ye.ShaderMaterial({
-      uniforms: n,
-      depthWrite: !1,
-      transparent: !0,
-      vertexShader: `
- varying vec3 wp;varying float ground;
- attribute vec3 color;
- void main(){ground=color.r;wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-      fragmentShader:
-        xn +
-        Zn +
-        ` uniform sampler2D ref,low_water;uniform vec2 res;uniform float pool;uniform vec3 rings[6];
- varying float ground;
- vec2 wobble(vec2 u){
- vec2 p=fract(u)*vec2(.25,1.);
- return vec2(texture2D(low_water,p).r,texture2D(low_water,p+vec2(.25,0.)).r)*2.-1.;
- }
- void main(){
- vec3 V=normalize(cameraPosition-wp);
- float d=distance(cameraPosition,wp);
- vec2 down=normalize(vec2(.773,.622));
- float t=time*(.31+flow*1.12);
- vec2 u=wp.xz;
- vec2 n=wobble(u*.45-down*t*.16)+wobble(u.yx*.94-down*t*.28).yx*.5;
- float a=texture2D(low_water,vec2(.75,0.)+fract(u*1.4-down*t*.32)*vec2(.25,1.)).r;
- float crest=0.;
- for(int i=0;i<6;i++){
- vec3 p=rings[i];float age=time-p.z;vec2 dif=u-p.xy;
- float phase=length(dif)-age*1.24;
- float w=(1.-smoothstep(.0,.26,abs(phase)))*smoothstep(0.,.08,age)*(1.-smoothstep(.5,1.6,age));
- n+=normalize(dif+.00001)*cos(phase*54.)*w*.25;crest+=w*.075;
- }
- vec2 distort=n*(.031+.025*flow)*min(1.,27./max(1.,d));
- vec3 N=normalize(vec3(-n.x*.13,1.,-n.y*.13));
- vec3 reflection=texture2D(ref,clamp(vec2(gl_FragCoord.x/res.x,1.-gl_FragCoord.y/res.y)+distort,.002,.998)).rgb;
- float fr=.022+.978*pow(1.-clamp(dot(V,N),0.,1.),5.);
- float path=clamp((wp.y-ground)/max(.17,V.y),.0,4.5);
- vec3 body=mix(vec3(.17,.29,.24),vec3(.29,.38,.25),flow);
- float s=sunshade(wp);
- vec3 l=mix(body*(.73+s*.27),reflection,mix(.58,.99,pow(fr,.43)));
- float spec=pow(max(dot(normalize(sun+V),N),0.),980.);
- l+=vec3(1.,.85,.64)*spec*s*.95;
- float fm=flow*.155*smoothstep(.51,.93,a)*smoothstep(.06,.5,wp.y-ground);
- l+=fm+crest;
- float strength=.33+.71*fr+.45*smoothstep(.1,2.2,path)+flow*.26;
- if(pool>.5){
- l=mix(vec3(.24,.48,.53),vec3(.93,.92,.89),fr)+spec*.91+n.x*.055;
- strength=1.;
- }
- gl_FragColor=vec4(haze(l),min(1.,strength+spec+crest+fm));
- }
-`,
-    });
-  ((Gr = hn(Bl(i, e, null, t), a)), (Gr.frustumCulled = !1));
-  let r = [[680, 685]],
-    s = new Set(),
-    o = new Set();
-  for (; r.length;) {
-    let [h, b] = r.pop(),
-      g = b * 1e3 + h;
-    if (!(s.has(g) || h < 597 || h > 749 || b < 601 || b > 766 || Yt(6 * g) > co + 0.025)) {
-      s.add(g);
-      for (let m = -2; m <= 1; m++) for (let f = -2; f <= 1; f++) o.add(g + m + f * 1e3);
-      r.push([h + 1, b], [h - 1, b], [h, b + 1], [h, b - 1]);
-    }
-  }
-  let c = [],
-    l = [],
-    d = [];
-  for (let h of o) {
-    let b = h % 1e3,
-      g = Math.floor(h / 1e3),
-      m = c.length / 3;
-    for (let [f, v] of [
-      [b, g],
-      [b, g + 1],
-      [b + 1, g + 1],
-      [b + 1, g],
-    ])
-      (c.push(f * ae, 0, v * ae), l.push(Yt(6 * (v * 1e3 + f)), 0, 0));
-    d.push(m, m + 1, m + 2, m, m + 2, m + 3);
-  }
-  let u = new ye.ShaderMaterial({
-    uniforms: { ...n, flow: { value: 0.012 }, rings: { value: Array.from({ length: 6 }, () => Ue(0, 0, -5)) } },
-    transparent: !0,
-    depthWrite: !1,
-    vertexShader: a.vertexShader,
-    fragmentShader: a.fragmentShader.replace("flow*.155", "flow*.055"),
-  });
-  ((Qn = hn(Bl(c, l, null, d), u)), (Qn.visible = !1), (Qn.position.y = co));
-  let p = new ye.ShaderMaterial({ vertexShader: a.vertexShader, fragmentShader: a.fragmentShader });
-  ((p.uniforms = { ...n, pool: { value: 1 } }),
-    (oo = hn(new ye.PlaneGeometry(2600, 1300), p)),
-    (p.userData.skip = !0),
-    (oo.rotation.order = "YXZ"),
-    oo.rotation.set(-Math.PI / 2, 0.16, 0),
-    oo.position.set(675, 15.92, -114));
+  lake3 = initWater({ St, scene: At, ground: Mt, rt, cell: ae, path: Ll, lakeLevel: co });
+  ((Gr = lake3.creek), (Qn = lake3.lake));
 }
-var cu;
 function Fm(i, e, t, n, a = !0) {
-  if ((Im(i), (Gr.position.y = n), (St.water.value = n), Gr.material.uniforms.res.value.set(e, t), a || !cu)) {
-    (ou.setSize(Math.floor(e * 0.5), Math.floor(t * 0.5)), Hr.copy(je));
-    let r = Qn.visible,
-      s = r && Math.hypot(je.position.x / ae - 674, je.position.z / ae - 671) < 125 ? co : n;
-    ((Hr.position.y = 2 * s - je.position.y), Hr.rotation.set(-je.rotation.x, je.rotation.y, 0, "YXZ"), Hr.updateMatrixWorld());
-    let o = new ye.Plane(new ye.Vector3(0, 1, 0), -s + 0.025).applyMatrix4(Hr.matrixWorldInverse),
-      c = new ye.Vector4(o.normal.x, o.normal.y, o.normal.z, o.constant),
-      l = Hr.projectionMatrix.elements,
-      d = new ye.Vector4((Math.sign(c.x) + l[8]) / l[0], (Math.sign(c.y) + l[9]) / l[5], -1, (1 + l[10]) / l[14]);
-    (c.multiplyScalar(2 / c.dot(d)),
-      (l[2] = c.x),
-      (l[6] = c.y),
-      (l[10] = c.z + 1),
-      (l[14] = c.w),
-      (Qn.visible = Gr.visible = oo.visible = !1),
-      (St.mirroring.value = 1),
-      i.setRenderTarget(ou),
-      i.render(At, Hr),
-      i.setRenderTarget(null),
-      (St.mirroring.value = 0),
-      (Qn.visible = r),
-      (Gr.visible = oo.visible = !0),
-      (cu = !0));
-  }
+  (Im(i), (St.water.value = n), lake3.update(i, je, e, t, n, a));
   ((lens ||= new Camera(St, matchMedia("(pointer:coarse)").matches)), lens.render(i, At, je, e, t));
 }
-var C6 = 0;
-function hu(i, e, t) {
-  Gr.material.uniforms.rings.value[C6++ % 6].set(i, e, t);
-}
+var hu = (i, e, t) => lake3.ring(i, e, t);
 var Xa,
   Ol,
   zl,
@@ -6924,121 +6778,9 @@ function Vm(i) {
   }
   return (a !== void 0 && (o.gpuType = a), o);
 }
-function Wm(i) {
-  let e = [];
-  (i.updateMatrixWorld(!0),
-    i.traverse((t) => {
-      if (!t.isMesh) return;
-      let n = t.geometry.index ? t.geometry.toNonIndexed() : t.geometry.clone();
-      (n.applyMatrix4(t.matrixWorld), n.deleteAttribute("uv"));
-      let { r: a, g: r, b: s } = t.material.color,
-        o = new Float32Array(n.attributes.position.count * 3);
-      for (let c = 0; c < o.length; c += 3) ((o[c] = a), (o[c + 1] = r), (o[c + 2] = s));
-      (n.setAttribute("color", new ye.BufferAttribute(o, 3)), e.push(n));
-    }),
-    hn(A1(e), stdMat(St, { vertexColors: !0 })));
-}
-function U6() {
-  let i = new ye.Group();
-  (i.position.set(197.5 * ae, 25.55, 385.6 * ae), (i.rotation.y = 0.69));
-  let e = 10983809,
-    t = 14802641,
-    n = 6906717,
-    a = 3687504,
-    r = (...o) => Oe(i, ...o);
-  (r(0, -7.6, 0, 4.18, 15, 4.07, e),
-    r(0, -9.79, 0, 5.95, 1.18, 6.24, 9011053),
-    r(0, -0.55, 0, 4.68, 0.78, 4.92, 8879468),
-    r(0, -0.1, 0.55, 5.75, 0.37, 6.47, 12170151),
-    r(0, 1.32, -0.3, 4.39, 2.47, 3.18, t),
-    r(0, 2.62, 0, 5.92, 0.21, 5.33, n),
-    r(0, 2.76, 0, 5.97, 0.12, 5.38, t),
-    r(-0.6, 1.14, 1.34, 1, 2.12, 0.08, a));
-  for (let o of [-1, 1])
-    (r(2.21 * o, 1.57, -0.26, 0.06, 1.02, 1.04, a),
-      r(2.24 * o, 1.57, -0.26, 0.04, 1.02, 0.075, t),
-      r(1.6 * o, 3.72, 0, 0.069, 2.07, 0.069, n),
-      r(1.56 + o * 0.245, -4.4, 2.16, 0.064, 10.85, 0.064, t));
-  for (let o = 0; o < 33; o++) r(1.56, 0.96 - o * 0.318, 2.2, 0.49, 0.044, 0.059, t);
-  let s = 45;
-  r(0, -0.2, 3 + s / 2, 3.09, 0.4, s, 12498336);
-  for (let o of [-1, 1]) {
-    (r(1.12 * o, -0.49, 3 + s / 2, 0.28, 0.55, s, a), r(o * 1.22, -5.31, 24, 0.58, 10.41, 0.58, e));
-    for (let c = 0; c <= 20; c++) r(1.47 * o, 0.54, 3 + (s * c) / 20, 0.068, 1.16, 0.068, t);
-    for (let c of [0.53, 1.1]) r(1.47 * o, c, 3 + s / 2, 0.07, 0.065, s, t);
-    r(2.81 * o, 0.53, 0.5, 0.06, 1.18, 0.06, t);
-    for (let c of [0.53, 1.1]) r(2.81 * o, c, 0.5, 0.062, 0.066, 6.17, t);
-  }
-  (r(0, -1, 24, 3.17, 0.62, 0.63, e), Wm(i));
-}
-function D6() {
-  let i = new ye.Group();
-  (i.position.set(122 * ae, 0, 543 * ae), (i.rotation.y = 0.7754));
-  let e = 34.62 * ae,
-    t = [
-      [-36, 21.1],
-      [-29, 25.7],
-      [-25, 25.7],
-      [-14, 20.2],
-      [10, 13.6],
-      [34, 7.74],
-      [60, 7.21],
-      [72, 5.5],
-    ];
-  for (let a of [-1, 1]) {
-    let r = a * e;
-    for (let s = 1; s < t.length; s++) {
-      let [o, c] = t[s - 1],
-        [l, d] = t[s],
-        u = (o + l) * ae * 0.5,
-        p = (c + d) / 2,
-        h = (l - o) * ae,
-        b = Math.hypot(h, d - c),
-        g = Math.atan2(c - d, h),
-        m = (v, x, y, T) => {
-          let S = Oe(i, r, p + v, u, x, y, b + 0.03, T);
-          S.rotation.x = g;
-        };
-      if ((m(-3.52, 0.94, 6.9, 10193268), m(-0.12, 1.04, 0.28, 11969675), o >= 34)) continue;
-      (m(0.09, 0.05, 0.07, 4868165), m(1.86, 0.057, 0.065, 4868165));
-      let f = Math.ceil(b / 3);
-      for (let v = 0; v < f; v++) {
-        let x = v / f;
-        Oe(i, r, Tt(c, d, x) + 0.91, Tt(o, l, x) * ae, 0.082, 1.98, 0.082, 5590085);
-      }
-    }
-    (Oe(i, r, 30, -27 * ae, 0.22, 9, 0.22, 7098432), Oe(i, r, 33.78, -27 * ae, 2.7, 0.14, 0.14, 8480068));
-    for (let s of [-1, 0, 1]) Oe(i, r + s, 34, -27 * ae, 0.12, 0.34, 0.12, 4340018);
-  }
-  Wm(i);
-  let n = hn(
-    new ye.PlaneGeometry(72 * ae, 67 * ae),
-    new ye.ShaderMaterial({
-      uniforms: St,
-      vertexShader: `varying vec3 wp;void main(){
- wp=(modelMatrix*vec4(position,1.)).xyz;
- gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
- }`,
-      fragmentShader:
-        xn +
-        `
- uniform sampler2D low_water;
- void main(){
-   vec2 q=fract(wp.xz*.15+time*vec2(.048,.027));
-   float w=texture2D(low_water,q*vec2(.25,1.)).r-.5;
-   vec3 v=normalize(cameraPosition-wp);
-   float r=pow(1.-clamp(v.y+w*.095,0.,1.),4.);
-   vec3 l=mix(vec3(.19,.375,.356),vec3(.82,.83,.81),r);
-   gl_FragColor=vec4(haze(lin(l+w*.079)*1.5),1.);
- }`,
-    }),
-  );
-  (n.rotation.set(-Math.PI / 2, 0.7754, 0, "YXZ"),
-    n.position.copy(Ue(0, 2.53, 74 * ae).applyMatrix4(i.matrixWorld)),
-    (n.material.userData.skip = !0));
-}
 function qm() {
-  (D6(), U6());
+  (spillway(St, Mt, At, null, { x: 122 * ae, y: 0, z: 543 * ae, yaw: 0.7754 }, ae),
+    intake(St, Mt, At, null, { x: 197.5 * ae, y: 25.55, z: 385.6 * ae, yaw: 0.69 }));
 }
 var Xm = [
   {
@@ -7539,37 +7281,7 @@ function C1() {
   }
   e(Vi[854], [752 * ae, 674 * ae], 0.98);
 }
-function Zm(i, e, t, n, a, r, s = 1, o = 1.47) {
-  let c = document.createElement("canvas");
-  ((c.width = 768), (c.height = 164));
-  let l = c.getContext("2d");
-  ((l.fillStyle = "#344c44"),
-    l.fillRect(0, 0, 768, 164),
-    (l.strokeStyle = "#d6b77e"),
-    (l.lineWidth = 4),
-    l.strokeRect(10, 10, 748, 144),
-    (l.textBaseline = "middle"),
-    (l.textAlign = "center"),
-    (l.fillStyle = "#d9c392"),
-    (l.font = "bold 22px sans-serif"),
-    l.fillText("T O N K A W A   T R A I L", 384, 45),
-    (l.fillStyle = "#fff1d3"),
-    (l.font = "bold 62px serif"),
-    l.fillText(i, 384, 102, 653));
-  for (let p of [32, 736]) (l.beginPath(), l.arc(p, 82, 7, 0, Math.PI * 2), l.fill());
-  let d = new ye.CanvasTexture(c);
-  ((d.colorSpace = ye.SRGBColorSpace), (d.anisotropy = 4));
-  let u = hn(new ye.PlaneGeometry(1.55 * s, 0.33 * s), stdMat(St, { map: d }));
-  (u.position.set(e + Math.sin(a) * o, t, n + Math.cos(a) * o),
-    (u.rotation.y = a),
-    u.updateMatrix(),
-    u.geometry.applyMatrix4(u.matrix),
-    u.position.set(0, 0, 0),
-    (u.rotation.y = 0),
-    r.push(u));
-}
-function Qm(i, e, t) {
-  let n = [9466968, 8744533, 9729880, 9401172, 9861212, 8809041, 9928544];
+function Qm(i) {
   for (let [a, r, s, o, c, l, d] of Km) {
     let u = Math.atan2(r - o, s - c),
       p = r * ae,
@@ -7579,114 +7291,9 @@ function Qm(i, e, t) {
       for (let f of [-1.35, 1.35])
         b = Math.max(b, Mt(p + m * Math.cos(u) + f * Math.sin(u), h + f * Math.cos(u) - m * Math.sin(u)));
     b += 0.068;
-    let g = i(p, b, h, u);
-    for (let m = 0; m < 17; m++) Oe(g, 0, -0.036, (m - 8) * 0.16, 4.31, 0.072, 0.154, n[(m * 3) % 7]);
-    for (let m of [-2, -1, 0, 1, 2]) Oe(g, m, -0.168, 0, 0.15, 0.19, 2.72, 5588275);
-    for (let m of [-1.31, 1.31]) Oe(g, 0, -0.173, m, 4.4, 0.21, 0.1, 7427391);
-    for (let m of [-1, 1]) {
-      for (let f of [-1, 1]) {
-        let v = d ? 2.4 : 1.07;
-        (Oe(g, m * 2, (v - 0.95) * 0.5, f * 1.24, 0.17, v + 0.95, 0.17, 7361339),
-          Oe(g, m * 2, -0.33, f * 1.24, 0.245, 0.53, 0.245, 8484454),
-          d &&
-            (Yn(g, Ue(m * 2, 1.75, f * 1.24), Ue(m * 1.45, 2.32, f * 1.24), 0.078, 0.078, 7822401, 4),
-            Yn(g, Ue(m * 2, 1.8, f * 1.24), Ue(m * 2, 2.34, f * 0.74), 0.078, 0.078, 7887171, 4)));
-      }
-      for (let f = 0; f < (d ? 5 : 2); f++) {
-        let v = d ? 0.186 + f * 0.175 : 0.36 + f * 0.47;
-        (Oe(g, m * 2, v, 0, 0.072, d ? 0.157 : 0.114, 2.45, n[(f + 2) % 7]),
-          m === 1 && Oe(g, 0, v, -1.24, 4, d ? 0.157 : 0.114, 0.075, n[(f + 1) % 7]));
-      }
-      Oe(g, m * 2, 0.99, 0, 0.19, 0.087, 2.53, 10586215);
-      for (let f of [-0.67, 0.67]) Oe(g, m * 1.54, 0.226, f, 0.28, 0.45, 0.113, 5850415);
-      for (let f of [-1, 0, 1]) Oe(g, m * 1.54 + f * 0.138, 0.466, 0, 0.132, 0.064, 1.96, n[3 + f]);
-    }
-    Oe(g, 0, 0.99, -1.24, 4.18, 0.091, 0.21, 10783332);
-    for (let m of [-1, 0, 1]) Oe(g, m * 1.03, 0.48, -1.195, 0.119, 1, 0.115, 7690303);
-    if (d) {
-      for (let m of [-1, 1]) {
-        Oe(g, 0, 2.34, 1.24 * m, 4.65, 0.18, 0.151, 6638134);
-        for (let v = -2; v <= 2; v++) {
-          let x = Oe(g, v, 2.594, m * 0.855, 0.103, 0.148, 1.81, 7953472);
-          x.rotation.x = m * 0.307;
-        }
-        let f = Oe(g, 0, 2.712, m * 0.877, 4.98, 0.083, 1.85, 3822669);
-        f.rotation.x = m * 0.307;
-        for (let v = -6; v <= 6; v++) {
-          let x = Oe(g, v * 0.401, 2.77, m * 0.877, 0.033, 0.051, 1.85, 5664866);
-          x.rotation.x = m * 0.307;
-        }
-        (Oe(g, 0, 2.393, m * 1.761, 5, 0.13, 0.063, 3296323), Oe(g, m * 2, 2.295, 0, 0.148, 0.17, 2.67, 7755581));
-      }
-      (Oe(g, 0, 3.015, 0, 5.04, 0.084, 0.145, 4810332),
-        Oe(g, 0, 2.174, 1.37, 1.62, 0.392, 0.148, 5651241),
-        Zm(a, p, b + 2.174, h, u, t));
-    }
-    $m(e(g), u);
+    blind(St, Mt, At, i, { x: p, y: b, z: h, yaw: u }, d, a);
   }
-  L6(i, e, t);
-}
-function $m(i, e) {
-  i.material = new ye.ShaderMaterial({
-    uniforms: { ...St, basisTrail: { value: new ye.Vector2(Math.cos(e), Math.sin(e)) } },
-    side: ye.DoubleSide,
-    vertexShader: `
- varying vec3 wp,tone,nn;
- attribute vec3 color;
- void main(){
-  wp=position;nn=normal;tone=color;
-  gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
- }`,
-    fragmentShader:
-      xn +
-      lo +
-      Zn +
-      `
- uniform vec2 basisTrail;
- varying vec3 nn,tone;
- void main(){
-  vec3 normal=normalize(nn)*(gl_FrontFacing?1.:-1.);
-  vec3 grainPos=vec3(dot(wp.xz,vec2(basisTrail.x,-basisTrail.y)),wp.y,dot(wp.xz,basisTrail.yx));
-  float board=step(.001,tone.r-tone.g);
-  vec2 strip=vec2(grainPos.x+grainPos.z,grainPos.y);
-  if(abs(normal.y)>.85)strip=grainPos.xz;
-  if(abs(fract((grainPos.x+2.)*.25+.5)-.5)<.026 && abs(normal.y)<.15)strip=strip.yx;
-  float fade=1.-smoothstep(4.,17.,distance(wp,cameraPosition));
-  float stain=noise(strip*vec2(.76,9.));
-  float score=noise(strip*vec2(5.,144.)+stain*2.);
-  float burn=noise(strip*vec2(1.,41.)+score*.4);
-  float grain=mix(.98,.72+.21*stain+.13*score+.22*burn,fade*board);
-  vec3 albedo=pow(tone,vec3(.45));
-  float lit=max(0.,dot(normal,sun))*sunshade(wp+normal*.015);
-  vec3 col=albedo*grain*(vec3(.61,.625,.66)+.09*normal.y+lit*vec3(.88,.69,.56));
-  gl_FragColor=vec4(haze(lin(col)*1.5),1.);
- }`,
-  });
-}
-function L6(i, e, t) {
-  let [n, a] = Vi[14],
-    r = i();
-  for (let u of [-1, 1]) {
-    let p;
-    for (let h = 0; h < 5; h++) {
-      let b = u * (2.3 + 3.25 * h),
-        g = n + b * 0.84,
-        m = a + b * 0.54,
-        f = Ue(g, Mt(g, m) + 0.53, m);
-      (Yn(r, Ue(g, f.y - 0.78, m), f, 0.037, 0.037, 7816498, 6), p && Yn(r, p, f, 0.052, 0.052, 7290925, 8), (p = f));
-    }
-  }
-  let s = n + 3.45,
-    o = a + 1.82,
-    c = 0.14,
-    l = Mt(s, o),
-    d = i(s, l, o, c);
-  for (let u of [-1.12, 1.12]) Oe(d, u, 0.74, 0, 0.142, 1.92, 0.142, 7559230);
-  (Oe(d, 0, 1.36, 0.14, 2.8, 0.632, 0.158, 5325614),
-    Oe(d, 0, 1.697, 0.14, 2.93, 0.071, 0.255, 6969150),
-    Zm("Buffalo Creek Wetland", s, l + 1.36, o, c, t, 1.74, 0.227),
-    e(r),
-    $m(e(d), c));
+  trailhead(St, Mt, At, i, ...Vi[14]);
 }
 function e2(i, e) {
   let t = new i.Group(),
@@ -8554,41 +8161,10 @@ function i2() {
       1,
     ));
   let e = Qt(1068, 0),
-    t = Vl(e.x, 4.56, e.z, 0.997);
-  ((k1 = t), Oe(t, 0, -0.4, 0, 41, 0.67, 7.7, 12432033));
-  for (let h of [-14, -5, 5, 14]) {
-    Oe(t, h, -1, 0, 1.1, 0.8, 7.7, 9799288);
-    for (let b of [-2.9, 2.9]) Oe(t, h, -4, b, 0.76, 6.05, 0.8, 8877415);
-  }
-  for (let h of [-3.65, 3.65]) {
-    Oe(t, 0, 0.1, h, 41, 0.27, 0.34, 14140320);
-    for (let b = -20; b < 21; b += 2.5) Oe(t, b, 0.57, h, 0.16, 0.94, 0.17, 7629656);
-    for (let b of [0.53, 0.98]) Oe(t, 0, b, h, 41, 0.12, 0.13, 11181188);
-  }
-  for (let h = -18; h < 20; h += 5.8) Oe(t, h, 0.005, 0, 3, 0.03, 0.14, 14726236);
-  for (let h of [-1, 1]) (Oe(t, 23.5 * h, -0.38, 0, 7, 0.64, 7.45, 12102809), Oe(t, h * 19.9, -2.4, 0, 0.6, 4.8, 8, 10589824));
-  let n = 4.33;
-  (Oe(t, n, 0, 4.33, 3, 0.19, 1.6, 4868676),
-    Oe(t, n, 1.21, 4.4, 1.5, 2.27, 1.34, 9811631),
-    Oe(t, n, 2.41, 4.4, 1.89, 0.16, 1.65, 2702650),
-    Oe(t, n, 1.26, 5.09, 1.13, 1.79, 0.06, 3890528),
-    Oe(t, n, 1.61, 5.15, 0.72, 0.33, 0.06, 16761950),
-    Oe(t, n - 0.52, 2.74, 4.35, 0.055, 3, 0.055, 1979181),
-    Oe(t, n, -2.88, 4.7, 0.51, 6.59, 0.24, 4405038),
-    Oe(t, n, -2.82, 4.85, 0.365, 6.46, 0.1, 16182732));
-  for (let h = 0; h < 60; h++)
-    Oe(
-      t,
-      n + 0.045,
-      -4.56 + ((h - 15) * 0.3048) / 3,
-      4.92,
-      h % 3 === 0 ? 0.31 : 0.146,
-      0.04,
-      0.033,
-      h % 3 === 0 ? 12733483 : 2368546,
-    );
-  let a = Oe(t, n + 0.25, 2.94, 4.51, 1.45, 0.083, 0.84, 1587275);
-  ((a.rotation.x = -0.56), Oe(t, n + 0.3, 2.63, 4.54, 0.06, 0.8, 0.042, 7562572), Gl(t));
+    t = Vl(e.x, 4.56, e.z, 0.997),
+    n = 4.33;
+  ((k1 = t), t.updateMatrixWorld(), bridge(St, Mt, At, xu, { x: e.x, y: 4.56, z: e.z, yaw: 0.997 }));
+  lake3.piers([-14, -5, 5, 14].flatMap((h) => [-2.9, 2.9].map((b) => Ue(h, 0, b).applyMatrix4(t.matrixWorld))).map((p) => Ue(p.x, p.z, 0.4)));
   let r = Ue(n, -2.68, 4.94).applyMatrix4(t.matrixWorld);
   Vr(
     "The creek gauge",
@@ -8642,20 +8218,8 @@ function i2() {
     103,
     -1,
   ),
-    Qm(Vl, Gl, xu));
-  let u = Vl(251 * ae, 0.04, 448 * ae, 0.73);
-  (Oe(u, 0, 4.6, -0.3, 19, 10, 6, 10197130), Oe(u, 0, 2.5, 2.84, 11.4, 5.55, 0.7, 2239274));
-  for (let h of [-6, 0, 6]) Oe(u, h, 2.5, 3.16, 0.64, 6, 0.9, 11380368);
-  for (let h of [-8.5, 8.5]) (Oe(u, h, 2, 9, 1, 6, 18, 10920076), Oe(u, h, 5.2, 9, 0.13, 0.62, 18, 6771253));
-  Oe(u, 0, 5.53, 3.6, 14, 0.66, 1.35, 12365459);
-  for (let h = -8; h <= 8; h += 2) Oe(u, h, 9.95, 2.2, 0.09, 1.14, 0.11, 4866099);
-  Oe(u, 0, 10.49, 2.2, 17, 0.1, 0.1, 4866099);
-  for (let h of [-1, 1]) {
-    for (let b = 0; b < 13; b++) Oe(u, h * 8.5, 4.6, b * 1.42 + 0.34, 0.16, 1.32, 0.14, 5458498);
-    for (let b = 0; b < 4; b++) Oe(u, h * 8.48, 1.6, b * 5 + 0.09, 1.23, 5.46, 0.53, 11775390);
-  }
-  for (let h = -5; h < 6; h += 2) Oe(u, h, 4.33, 3.21, 0.075, 1.72, 0.13, 4934211);
-  (Gl(u),
+    Qm(xu));
+  (outlet(St, Mt, At, xu, { x: 251 * ae, y: 0.04, z: 448 * ae, yaw: 0.73 }),
     Vr(
       "The outlet",
       "Below Bardwell Dam",
@@ -11029,7 +10593,7 @@ av().catch((i) => {
 // Test hook: open the page with #lw to drive the camera from tools/shots.mjs
 if (location.hash.startsWith("#lw"))
   window.__lw = {
-    St, scene: At, camera: je, finds: Nt, ye, renderer: () => B1, ground: Mt, along: An, state: Ht,
+    St, scene: At, camera: je, finds: Nt, trail: Vi, ye, renderer: () => B1, ground: Mt, along: An, state: Ht,
     play() { _e("start").click(); },
     spot(i) { $l(i); },
     // x,z in metres, h = eye height above ground (or absolute when abs), yaw/pitch in radians
@@ -11042,8 +10606,8 @@ if (location.hash.startsWith("#lw"))
       let p = Qt(t, off), q = Qt(t2, off2, h2);
       (this.look(p.x, p.z, h, 0, 0), Ql(q));
     },
-    stage(m) { ((Ke.playing = !1), (Ke.y = m), (Ke.stage = 15.52 + m / 0.3048)); },
-    frames: () => ku,
+    stage(m) { ((Ke.playing = !1), (Ke.y = m), (Ke.stage = 15.52 + m / 0.3048), (Ke.flow = 300 * Math.max(0, m)), (Ke.speed = Math.sqrt(Ke.flow / 820))); },
+    frames: () => ku, ring: (x, z, t) => lake3.ring(x, z, t),
     hold: !0, // no free-running loop: call step() for each frame, or run() to let it play
     step(n = 1) { for (let k = 0; k < n; k++) L1(O1 + 33); },
     run() { this.hold && ((this.hold = !1), requestAnimationFrame(L1)); },
