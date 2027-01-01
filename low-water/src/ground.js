@@ -133,7 +133,6 @@ vec3 drown(vec3 c,vec3 V,float sh){
  return c*exp(-path*vec3(1.35,1.15,2.3))*(1.+ca*sh*smoothstep(0.,.12,D)*exp(-D*2.));
 }
 // light from the sunlit ground and trees around, in place of some of the blue sky
-vec3 bounce(vec3 al,vec3 N,float ao){return ao*al*skyLight(N)*(vec3(1.7,1.,.62)-1.);}
 `;
 
 // What lies where. w: 0 gravel, 1 mud, 2 small leaves, 3 broad leaves, 4 dead grass, 5 crushed stone, 6 stony silt
@@ -277,7 +276,7 @@ void main(){
  float dw=wp.y-water,edge=dw+(n1.r-.5)*.05-ht*.035;
  float rough=.92;soak(al,rough,edge,(n1.b-.5)*.18);
  float sh=sunshade(wp+G*.03)*ms;
- vec3 c=surf(al,N,V,rough,ao,sh)+bounce(al,N,ao);
+ vec3 c=surf(al,N,V,rough,ao,sh);
  gl_FragColor=vec4(haze(drown(c,V,sh)),1.);
 }`;
 

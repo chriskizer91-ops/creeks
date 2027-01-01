@@ -40,7 +40,7 @@ void main(){
  float rough=.86;soak(al,rough,wp.y-water,0.);
  float ao=mix(.4,1.,smoothstep(-.02,.12,up))*(.6+.4*smoothstep(-.6,.5,N.y));
  float sh=sunshade(wp+N*.02);
- vec3 c=surf(al,N,V,rough,ao,sh)+bounce(al,N,ao);
+ vec3 c=surf(al,N,V,rough,ao,sh);
  gl_FragColor=vec4(haze(drown(c,V,sh)),1.);
 }`;
 // r brightness, g warm grey share, b ground height
@@ -228,7 +228,7 @@ void main(){
  al=mix(al,g*tint,.75)*mix(.6,1.4,info.y*info.y);
  float rough=.7;soak(al,rough,wp.y-water,0.);
  float sh=sunshade(wp+N*.012),ao=.62+.38*clamp(N.y,0.,1.);
- vec3 c=leafSurf(al,N,V,ao,sh,.75)+bounce(al,N,ao);
+ vec3 c=leafSurf(al,N,V,ao,sh,.75);
  gl_FragColor=vec4(haze(drown(c,V,sh)),1.);
 }`;
 const TWIG_V = LAY + `
@@ -241,7 +241,7 @@ varying vec3 n;varying vec2 st;varying vec3 info;
 void main(){vec3 V=normalize(cameraPosition-wp),N=normalize(n);
  vec3 al=mix(vec3(.16,.12,.085),vec3(.33,.3,.26),info.x)*(.7+.5*fract(sin(floor(st.y*23.)*7.+info.y*90.)*41.));
  float rough=.85;soak(al,rough,wp.y-water,0.);float sh=sunshade(wp+N*.01);
- gl_FragColor=vec4(haze(drown(surf(al,N,V,rough,.8,sh)+bounce(al,N,.8),V,sh)),1.);}`;
+ gl_FragColor=vec4(haze(drown(surf(al,N,V,rough,.8,sh),V,sh)),1.);}`;
 const PEB_V = LAY + `
 varying vec2 st;varying vec3 tone;flat varying vec3 m0,m1,m2;
 void main(){mat3 M=layOn(.5);float s=grow();m0=M[0];m1=M[1];m2=M[2];

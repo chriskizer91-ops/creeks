@@ -101,7 +101,6 @@ void main(){
  ao*=mix(.62,1.,smoothstep(0.,.35,g+.02));
  float sh=sunshade(wp+normalize(wn)*.03);
  vec3 c=surf(a,N,V,clamp(rough,.2,1.),ao,sh);
- c+=a*ao*skyLight(N)*mix(vec3(.55,.05,-.42),vec3(.16,.0,-.2),smoothstep(.45,1.,ao))*clamp(N.y*.7+.55,0.,1.); // light bounced off dry ground warms the shade
  #ifdef METAL
  {vec3 R=reflect(-V,N);float e=mix(.35,1.,smoothstep(-.1,.2,R.y));
   c=mix(c,c*.35+a*1.25*skyLod(vec3(R.x,max(R.y,.03),R.z),4.2)*ao*e,metal*.55*GALV);}

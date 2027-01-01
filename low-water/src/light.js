@@ -7,7 +7,7 @@
 import * as ye from "three";
 import sky from "./sky.json";
 
-const SUN_AZ = 128; // degrees from north, about 9:45 am on January 1 at 32 N
+const SUN_AZ = 146; // degrees from north, about 10:30 am on January 1 at 32 N
 export const sunDir = (() => {
   const e = (sky.elev * Math.PI) / 180, a = (SUN_AZ * Math.PI) / 180;
   return new ye.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), -Math.cos(e) * Math.cos(a));
@@ -17,10 +17,18 @@ const v3 = (a) => `vec3(${a.map((x) => x.toFixed(4)).join(",")})`;
 
 export const lightUniforms = () => ({
   low_sky_dome: { value: null },
-  sunColor: { value: new ye.Color(3.05, 2.62, 2.02) },
+  sunColor: { value: new ye.Color(1, 1, 1) }, // set every frame by passingClouds()
+  sunGate: { value: 1 },
   depthFar: { value: null },
   toSunFar: { value: new ye.Matrix4() },
 });
+
+// The sun comes and goes behind fast broken cloud: 0.2 (veiled) .. 1 (a gap passes)
+export function passingClouds(St, t) {
+  const n = 0.5 + 0.28 * Math.sin(t * 0.105 + 0.9) + 0.17 * Math.sin(t * 0.243 + 2) + 0.05 * Math.sin(t * 0.61), k = Math.min(1, Math.max(0, (n - 0.2) / 0.6)), g = 0.2 + 0.8 * k * k * (3 - 2 * k);
+  St.sunGate.value = g;
+  St.sunColor.value.setRGB(2.3 * g, 2.06 * g, 1.7 * g);
+}
 
 // Sun visibility: a sharp near map and a wide far map. Needs depthSun/toSun/depthFar/toSunFar.
 export const SHADOW = `
@@ -45,7 +53,7 @@ float sunshade(vec3 p){
  if(fade>.999)return sunFarShade(p);
  float a=ign(gl_FragCoord.xy)*6.2832,lit=0.;
  vec2 r=vec2(cos(a),sin(a));
- for(int i=0;i<4;i++){lit+=shTap(depthSun,l-vec3(0.,0.,.0002),r*(.35+.42*float(i))/2048.,.00022);r=vec2(-.7374*r.x-.6755*r.y,.6755*r.x-.7374*r.y);}
+ for(int i=0;i<4;i++){lit+=shTap(depthSun,l-vec3(0.,0.,.0002),r*(.6+.9*float(i))/2048.,.0003);r=vec2(-.7374*r.x-.6755*r.y,.6755*r.x-.7374*r.y);}
  lit*=.25;
  return fade>0.?mix(lit,sunFarShade(p),fade):lit;
 }
@@ -82,7 +90,7 @@ vec3 haze(vec3 col){
  float dist=length(delta);
  float shine=dot(delta/dist,sun);
  float low=exp(-max(0.,min(wp.y,cameraPosition.y)-water)*.12);
- float blend=1.-exp(-dist*(.00155+.0021*low)*far);
+ float blend=1.-exp(-dist*(.0009+.0013*low)*far);
  col=mix(col,hazeColor(shine),blend);
  return mix(col,hazeColor(shine),smoothstep(620.,930.,dist));
 }
@@ -188,7 +196,7 @@ export class Camera {
     const u = (this.u = {
       tDepth: { value: depth }, tCol: { value: this.main.texture }, tAO: { value: null }, tBloom: { value: null }, tSrc: { value: null },
       px: { value: new ye.Vector2() }, aoPx: { value: new ye.Vector2() }, srcPx: { value: new ye.Vector2() },
-      inv: { value: new ye.Matrix4() }, cw: { value: new ye.Matrix4() }, proj: { value: new ye.Vector2() }, nf: { value: new ye.Vector2() }, eye: { value: new ye.Vector3() }, exposure: { value: 1.12 },
+      inv: { value: new ye.Matrix4() }, cw: { value: new ye.Matrix4() }, proj: { value: new ye.Vector2() }, nf: { value: new ye.Vector2() }, eye: { value: new ye.Vector3() }, exposure: { value: 1.16 },
     });
     const DEPTH = `uniform sampler2D tDepth;uniform vec2 nf,proj;
 float zAt(vec2 p){float d=texture2D(tDepth,p).r*2.-1.;return 2.*nf.x*nf.y/(nf.y+nf.x-d*(nf.y-nf.x));}
@@ -238,7 +246,7 @@ vec3 agx(vec3 v){
  v=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104)*v;
  v=clamp((log2(max(v,1e-10))+12.47393)/16.5,0.,1.);
  vec3 a=v*v,b=a*a;v=15.5*b*a-40.14*b*v+31.96*b-6.868*a*v+.4298*a+.1191*v-.00232;
- float l=dot(v,vec3(.2126,.7152,.0722));v=pow(max(v,0.),vec3(1.3));l=dot(v,vec3(.2126,.7152,.0722));v=l+1.28*(v-l);
+ float l=dot(v,vec3(.2126,.7152,.0722));v=pow(max(v,0.),vec3(1.3));l=dot(v,vec3(.2126,.7152,.0722));v=l+1.13*(v-l);
  v=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116)*v;
  return clamp(v,0.,1.);
 }

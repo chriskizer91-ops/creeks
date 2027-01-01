@@ -1,4 +1,4 @@
-# Real captured sky (Poly Haven "Autumn Field (Pure Sky)", CC0) -> assets/pack/sky_dome.webp + src/sky.json
+# Real captured sky (Poly Haven "Aristea Wreck (Pure Sky)", CC0: broken white cloud, blue gaps, veiled sun) -> assets/pack/sky_dome.webp + src/sky.json
 # usage: python3 tools/sky.py sky_4k.hdr
 import sys, json, os, numpy as np
 from PIL import Image
@@ -7,7 +7,7 @@ from hdr import load, sun
 root = os.path.join(os.path.dirname(__file__), '..')
 a = load(sys.argv[1]); H, W = a.shape[:2]
 e, z = sun(a); print('sun elev', e, 'az', z)
-TARGET = 23.0                       # sun height about 10 am, New Year's Day, 32 N
+TARGET = 27.0                       # sun height about 10:30 am, New Year's Day, 32 N
 h, w = 1024, 4096
 lat = np.linspace(90, 0, h)         # output rows
 # monotone stretch so the captured sun sits at TARGET
@@ -17,7 +17,7 @@ y = (90 - src) / 180 * H - .5; y0 = np.clip(np.floor(y).astype(int), 0, H - 2); 
 o = a[y0] * (1 - f) + a[y0 + 1] * f
 o = np.roll(o, int(round((180 - z) / 360 * W)), 1)   # sun to the middle column
 lum = o @ np.array([.2126, .7152, .0722], np.float32)
-ref = np.median(lum); o = o / ref * .36             # typical blue sky -> .36
+ref = np.median(lum); o = o / ref * .92
 # hold the bright horizon back the way a camera's tone curve would
 l2 = np.maximum(o @ np.array([.2126, .7152, .0722], np.float32), 1e-4)[..., None]
 o = o * (l2 / .32) ** -.36
@@ -30,19 +30,21 @@ Image.fromarray(np.clip(np.round(enc), 0, 255).astype(np.uint8)).save(root + '/a
 # irradiance SH (sky without the disc). axes: y up, +z toward sun azimuth
 th = np.radians(lat)[:, None]; ph = ((np.arange(w) + .5) / w - .5)[None] * 2 * np.pi
 d = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.ones_like(ph), np.cos(th) * np.cos(ph)], -1)
-soft = np.minimum(o, 4.0); dw = np.cos(th) * (np.pi / 2 / h) * (2 * np.pi / w)
+# cloud light is nearly white and the ground warms it: keep only a hint of blue in the shade
+soft = np.minimum(o, 2.5); sl = (soft @ np.array([.2126, .7152, .0722]))[..., None]; soft = (sl + (soft - sl) * .35) * np.array([1.07, 1.0, .90]) * .8; dw = np.cos(th) * (np.pi / 2 / h) * (2 * np.pi / w)
 def basis(d):
     x, y, z = d[..., 0], d[..., 1], d[..., 2]
     return [0.282095 + 0 * x, .488603 * y, .488603 * z, .488603 * x, 1.092548 * x * y, 1.092548 * y * z, .315392 * (3 * z * z - 1), 1.092548 * x * z, .546274 * (x * x - y * y)]
 A = [1, 2/3, 2/3, 2/3, .25, .25, .25, .25, .25]      # cosine lobe / pi -> multiply by albedo directly
 sh = np.array([[float((soft[..., k] * b * dw).sum()) * A[i] for k in range(3)] for i, b in enumerate(basis(d))])
 # light bounced off tan winter ground fills the lower half
-g = np.array([.30, .255, .19]) * 1.15
+g = np.array([.26, .215, .16])
 n = 64; tt = np.radians(-(np.arange(n) + .5) / n * 90)[:, None]; pp = ((np.arange(128) + .5) / 128 - .5)[None] * 2 * np.pi
 dd = np.stack([np.cos(tt) * np.sin(pp), np.sin(tt) * np.ones_like(pp), np.cos(tt) * np.cos(pp)], -1); ww = np.cos(tt) * (np.pi / 2 / n) * (2 * np.pi / 128) * np.ones_like(pp)
 sh += np.array([[float((g[k] * b * ww).sum()) * A[i] for k in range(3)] for i, b in enumerate(basis(dd))])
 hz = o[int(h * .955):int(h * .985)].mean(0)           # horizon colour by azimuth, for the haze
-hz = np.minimum(hz, 8)
+hz = np.minimum(hz, 8); hl = hz @ np.array([.2126, .7152, .0722]); m = max(hl.mean() * .9, .95)
+hz = (m + (hz - m) * .25) * np.array([1.0, 1.0, 1.02])  # milky, nearly neutral air
 json.dump({'elev': TARGET, 'M': M, 'K': K, 'sh': np.round(sh, 4).tolist(),
   'hazeAway': np.round(hz[:300].mean(0), 3).tolist(), 'hazeSun': np.round(hz[w//2-120:w//2+120].mean(0), 3).tolist()}, open(root + '/src/sky.json', 'w'))
 print(open(root + '/src/sky.json').read(), os.path.getsize(root + '/assets/pack/sky_dome.webp'))

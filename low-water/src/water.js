@@ -151,7 +151,7 @@ void main(){
   #endif
  }
  // light coming back out of the silty water
- vec3 up=skyLight(vec3(0.,1.,0.))*vec3(1.,.93,.78)+sunColor*.035;
+ vec3 up=skyLight(vec3(0.,1.,0.))+sunColor*.035;
  vec3 E=sunColor*sun.y*s+up,Ew=sunColor*sun.y*(.1+.9*s)+up; // silt spreads sunlight into the shade
  #ifdef RESERVOIR
  vec3 body=vec3(.050,.066,.058);float k=2.;
@@ -372,6 +372,17 @@ void main(){
   const sheets = [creek, lake, big, pool], eye = new ye.PerspectiveCamera(), plane = new ye.Plane(), v4 = new ye.Vector4(), q4 = new ye.Vector4();
   let fresh = !1, ring = 0, last = -1;
   // which sheet the one mirror serves
+  // is any of the creek in front of the lens and near enough to show a reflection?
+  const frustum = new ye.Frustum(), pv = new ye.Matrix4(), at = new ye.Vector3(), ball = new ye.Sphere(at, 7);
+  const creekSeen = (cam, level) => {
+    const x = cam.position.x, z = cam.position.z, far = cam.position.y > level + 9 ? 260 : 105;
+    frustum.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (let i = 0; i < path.length; i += 5) {
+      const q = path[i], dx = q[0] - x, dz = q[1] - z;
+      if (dx * dx + dz * dz < far * far && frustum.intersectsSphere((at.set(q[0], level, q[1]), ball))) return !0;
+    }
+    return !1;
+  };
   const pick = (p) => {
     if (lake.visible && p.y < 40 && Math.hypot(p.x / cell - 674, p.z / cell - 671) < 125) return lake;
     if (p.y < 32 && Math.hypot(p.x - pool.position.x, p.z - pool.position.z) < 190) return pool;
@@ -393,11 +404,13 @@ void main(){
       share.proj.value.set(e[0], e[5]);
       const on = pick(camera.position);
       if (on.material.uniforms.refOn.value < 1) { for (const o of sheets) o.material.uniforms.refOn.value = +(o === on); fresh = !1; }
+      if (on === creek && !creekSeen(camera, level)) { on.material.uniforms.refOn.value = 0; r.setRenderTarget(null); return; }
       if (redraw || !fresh) {
         fresh = !0;
         mirror.setSize(Math.max(8, Math.floor(w * scale)), Math.max(8, Math.floor(h * scale)));
         const y = on.position.y;
         eye.copy(camera);
+        eye.layers.disable(1); // near grass blades are not worth drawing twice
         eye.position.y = 2 * y - camera.position.y; eye.rotation.set(-camera.rotation.x, camera.rotation.y, 0, "YXZ"); eye.updateMatrixWorld();
         // clip everything below the water
         plane.normal.set(0, 1, 0); plane.constant = 0.025 - y; plane.applyMatrix4(eye.matrixWorldInverse);
