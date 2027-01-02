@@ -112,20 +112,20 @@ function cluster(seed, lite) {
   const skin = (x, g, h) => [x, cos(g) * (LIMB * 1.05 + h), sin(g) * (LIMB * 1.05 + h)];
   // leaf-like lobes of shield lichen: fans with scalloped, lifted rims
   const lobe = (x, g, a, L, lift) => {
-    const nr = lite ? 1 : 2, na = lite ? 5 : 15, ph = R() * 6, r = L * 0.55, wid = r2(0.8, 1.2), c0 = mixc(mixc(SHIELD.green, SHIELD.grey, R()), SHIELD.worn, R() < 0.14 ? 0.7 : 0), c1 = mixc(SHIELD.pale, SHIELD.grey, R() * 0.5), k = r2(0.84, 1.06);
+    const nr = lite ? 1 : 3, na = lite ? 5 : 32, sc = 3 + Math.floor(R() * 3), ph = R() * 6, r = L * 0.55, wid = r2(0.8, 1.2), c0 = mixc(mixc(SHIELD.green, SHIELD.grey, R()), SHIELD.worn, R() < 0.14 ? 0.7 : 0), c1 = mixc(SHIELD.pale, SHIELD.grey, R() * 0.5), k = r2(0.84, 1.06);
     const put = (t, q, c, ao) => {
-      const e = r * t * (1 + t * (0.12 * sin(q * 3 + ph) + 0.07 * sin(q * 5 + ph * 2.3) * (lite ? 0 : 1) + 0.05 * (R() - 0.5))), fw = L * 0.4 + cos(q) * e, ac = sin(q) * e * wid, out = max(0, cos(q * 0.7));
-      const p = skin(x + cos(a) * fw - sin(a) * ac, g + (sin(a) * fw + cos(a) * ac) / LIMB, lift[0] * (0.5 + 0.5 * out) + 0.0007 * sin(q * 4 + ph) * t + lift[1] * t * t * out * (0.6 + 0.4 * sin(q * 3 + ph)));
+      const e = r * t * (1 + t * (0.12 * sin(q * 3 + ph) + (lite ? 0 : 0.24 * (Math.sqrt(abs(sin(q * sc * 0.5 + ph))) - 0.75) * t + 0.08 * sin(q * 5 + ph * 2.3)) + 0.03 * (R() - 0.5))), fw = L * 0.4 + cos(q) * e, ac = sin(q) * e * wid, out = max(0, cos(q * 0.7));
+      const p = skin(x + cos(a) * fw - sin(a) * ac, g + (sin(a) * fw + cos(a) * ac) / LIMB, lift[0] * (0.5 + 0.5 * out) + 0.0009 * sin(q * 4 + ph) * t + (lite ? 0 : 0.0011 * (0.5 - abs(sin(q * sc * 0.5 + ph))) * t * t) + lift[1] * t * t * out * (0.6 + 0.4 * sin(q * 3 + ph)));
       return v(p[0], p[1], p[2], c.map((z) => z * k), ao, 1, 0.25);
     };
-    const mid = put(0, 0, c0, 0.6);
+    const mid = put(0, 0, c0, 0.34);
     for (let i = 1; i <= nr; i++) for (let j = 0; j < na; j++) {
-      const t = i / nr, q = (j / na) * TAU - PI, e = put(t, q, mixc(c0, c1, t * t), 0.6 + 0.4 * t), n = (j + 1) % na, b = mid + 1 + (i - 1) * na;
+      const t = i / nr, q = (j / na) * TAU - PI, e = put(t, q, mixc(c0, c1, t * t * t), 0.34 + 0.66 * t), n = (j + 1) % na, b = mid + 1 + (i - 1) * na;
       if (i === 1) I.push(mid, b + n, b + j); else I.push(b - na + j, b - na + n, b + j, b - na + n, b + n, b + j);
     }
   };
   const ros = Array.from({ length: 9 }, (_, i) => [(i / 8 - 0.5) * 0.32 + r2(-0.02, 0.02), r2(-1.9, 1.9), r2(0.03, 0.055)]);
-  ros.forEach(([x, g, S], z) => { for (let i = 0, n = lite > 1 ? 4 : lite ? 9 : 29; i < n; i++) { const a = i * 2.4 + R() * 0.5, d = S * sqrt((i + 0.5) / n); lobe(x + cos(a) * d * 0.75, g + (sin(a) * d * 0.75) / LIMB, a + r2(-0.5, 0.5), r2(0.0085, 0.018) * (lite > 1 ? 2.6 : lite ? 1.7 : 1), [0.0006 + 0.0011 * R() + z * 0.0002 + (1 - i / n) * 0.0012, R() < 0.3 ? r2(0.003, 0.008) : r2(0.0005, 0.003)]); } });
+  ros.forEach(([x, g, S], z) => { for (let i = 0, n = lite > 1 ? 4 : lite ? 9 : 52; i < n; i++) { const a = i * 2.4 + R() * 0.5, d = S * sqrt((i + 0.5) / n); lobe(x + cos(a) * d * 0.75, g + (sin(a) * d * 0.75) / LIMB, a + r2(-0.5, 0.5), r2(0.0062, 0.0135) * (lite > 1 ? 2.6 : lite ? 1.7 : 1), [0.0006 + 0.0011 * R() + z * 0.0002 + (1 - i / n) * 0.0012, R() < 0.3 ? r2(0.003, 0.008) : r2(0.0005, 0.003)]); } });
   // strap lichen: stiff pale ribbons, forked at the end
   const strap = (p, d, L, wd) => {
     const s = nrm(cross(d, turn([0.2, 0.3, 0.9], 1.5))), c = STRAP.map((x) => x * r2(0.9, 1.06)), run = (p, d, L, w0, w1, n) => {
@@ -174,7 +174,8 @@ void main(){
    // creases between the folds of the lobe
    a*=mix(1.,.80+.24*smoothstep(.0,.16,abs(n3(q*330.+3.)-.5))+.14*(n3(q*1300.)-.5),near);
    a*=1.-near*.55*step(.93,n3(q*260.+7.));}
-  a=mix(a,mix(vec3(.26,.33,.265),a,.5),smoothstep(.45,.75,n3(q*95.))*.5);
+  a=mix(lum(a)*vec3(.99,1.,.95),a,.62);
+  a=mix(a,mix(vec3(.20,.27,.215),a,.45),smoothstep(.45,.75,n3(q*95.))*.5);
   a=mix(a,vec3(.05,.04,.032),back*.85);
  }
  float sh=sunshade(wp+N*.012+sun*.02),ao=k.x;

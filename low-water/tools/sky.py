@@ -13,11 +13,18 @@ lat = np.linspace(90, 0, h)         # output rows
 # monotone stretch so the captured sun sits at TARGET
 src = np.where(lat < TARGET, lat * e / TARGET, e + (lat - TARGET) * (90 - e) / (90 - TARGET))
 src = np.maximum(src, 0.35)
-y = (90 - src) / 180 * H - .5; y0 = np.clip(np.floor(y).astype(int), 0, H - 2); f = (y - y0)[:, None, None]
-o = a[y0] * (1 - f) + a[y0 + 1] * f
-o = np.roll(o, int(round((180 - z) / 360 * W)), 1)   # sun to the middle column
+# Opposite the sun the captured sky is clear low down, while on the hike broken cloud reached the horizon:
+# there, stretch the cloud field that sits higher up down over the clear part
+az = np.abs(((np.arange(W) + .5) / W - .5) * 360)                   # degrees from the sun
+k = np.clip((az - 50) / 60, 0, 1); k = k * k * (3 - 2 * k)
+a = np.roll(a, int(round((180 - z) / 360 * W)), 1)                  # sun to the middle column
+g2 = src[:, None] * (1 - k) + (33 + src * (90 - 33) / 90)[:, None] * k
+y = (90 - g2) / 180 * H - .5; y0 = np.clip(np.floor(y).astype(int), 0, H - 2); f = (y - y0)[..., None]; xi = np.arange(W)[None]
+o = (a[y0, xi] * (1 - f) + a[y0 + 1, xi] * f).astype(np.float32)
 lum = o @ np.array([.2126, .7152, .0722], np.float32)
 ref = np.median(lum); o = o / ref * .92
+# white clouds against the blue, as on the hike
+sat = 1 - o.min(-1) / np.maximum(o.max(-1), 1e-4); t = np.clip((sat - .12) / .35, 0, 1); o = o * (1.45 - .45 * t * t * (3 - 2 * t))[..., None]
 # hold the bright horizon back the way a camera's tone curve would
 l2 = np.maximum(o @ np.array([.2126, .7152, .0722], np.float32), 1e-4)[..., None]
 o = o * (l2 / .32) ** -.36
@@ -31,7 +38,7 @@ Image.fromarray(np.clip(np.round(enc), 0, 255).astype(np.uint8)).save(root + '/a
 th = np.radians(lat)[:, None]; ph = ((np.arange(w) + .5) / w - .5)[None] * 2 * np.pi
 d = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.ones_like(ph), np.cos(th) * np.cos(ph)], -1)
 # cloud light is nearly white and the ground warms it: keep only a hint of blue in the shade
-soft = np.minimum(o, 2.5); sl = (soft @ np.array([.2126, .7152, .0722]))[..., None]; soft = (sl + (soft - sl) * .35) * np.array([1.07, 1.0, .90]) * .8; dw = np.cos(th) * (np.pi / 2 / h) * (2 * np.pi / w)
+soft = np.minimum(o, 2.5); sl = (soft @ np.array([.2126, .7152, .0722]))[..., None]; soft = (sl + (soft - sl) * .35) * np.array([1.07, 1.0, .90]) * .74; dw = np.cos(th) * (np.pi / 2 / h) * (2 * np.pi / w)
 def basis(d):
     x, y, z = d[..., 0], d[..., 1], d[..., 2]
     return [0.282095 + 0 * x, .488603 * y, .488603 * z, .488603 * x, 1.092548 * x * y, 1.092548 * y * z, .315392 * (3 * z * z - 1), 1.092548 * x * z, .546274 * (x * x - y * y)]
