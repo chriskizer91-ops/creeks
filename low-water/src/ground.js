@@ -274,6 +274,8 @@ void main(){
  al*=mix(vec3(1.),clamp(air/.2,.6,1.45),.35*airK*(1.-.8*min(w[5],1.)));
  float mid=texture(gNrh,vec3(wp.xz/13.7,4.)).b+texture(gNrh,vec3(wp.zx/37.,3.)).b;
  al*=(.84+.3*n2.g+.12*(n1.a-.5))*mix(.76+.26*mid,.56+.47*mid,smoothstep(10.,60.,dist));
+ // the gravel bar: damp, dusty and blotched, not one pale sheet
+ al*=mix(vec3(1.),vec3(.80,.77,.71)*(.72+.62*n3.g),clamp(w[0]+w[6],0.,1.)*(1.-stone));
  float gw=w[4]/(w[0]+w[1]+w[2]+w[3]+w[4]+w[5]+w[6]+.001);
  al*=mix(vec3(1.),mix(vec3(1.05,1.,.93),vec3(.84,.9,.84),smoothstep(.35,.7,n2.a*.7+n1.g*.3)),gw*.8);
  al*=mix(vec3(1.),vec3(.5,.49,.5),stone)*mix(vec3(1.),vec3(1.03,1.,.93),min(w[5],1.));
@@ -386,6 +388,10 @@ export function buildGround(scene, St, { rt, trail, trailSize, trailBox, shade, 
   for (let t = 3; t < 92; t++) for (let d = -15; d <= 15; d++) {
     const [x, z] = along(t, d), o = (Math.round(z / AE) * NX + Math.round(x / AE)) * 4;
     cell[o + 3] = 255 * (1 - smooth(70, 92, t)) * smooth(3.5, 5.5, Math.abs(d)) * (1 - smooth(13 - t * 0.06, 15 - t * 0.06, Math.abs(d)));
+  }
+  for (const [x, z] of [[674.24, 749], [709.17, 693.7]]) for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { // leaf litter under the photographed plants
+    const o = (Math.round(z + j) * NX + Math.round(x + i)) * 4 + 1;
+    cell[o] = Math.max(cell[o], 255 * (1 - smooth(1.5, 4.2, Math.hypot(i, j))));
   }
   CELL = cell;
   const data = (d, w, h, f) => {

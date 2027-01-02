@@ -48,36 +48,44 @@ function geometry(name) {
 
 const VERT = (n) => `
 attribute vec4 bone,tint;uniform mat4 bones[${n}];uniform float size;
-varying vec3 wp,wn;varying vec2 vUv2;varying vec4 vTint;varying float kind;
+varying vec3 wp,wn,vRel;varying vec2 vUv2;varying vec4 vTint;varying float kind;
 void main(){
  mat4 A=bones[int(bone.x+.5)],B=bones[int(bone.y+.5)];float w=bone.z/255.;
  vec4 p=vec4(position*size,1.);
  vec3 q=mix((A*p).xyz,(B*p).xyz,w),n=mix(mat3(A)*normal,mat3(B)*normal,w);
- wp=(modelMatrix*vec4(q,1.)).xyz;wn=mat3(modelMatrix)*n;
+ wp=(modelMatrix*vec4(q,1.)).xyz;vRel=wp-cameraPosition;wn=mat3(modelMatrix)*n;
  vUv2=uv;vTint=vec4(tint.rgb*tint.rgb,tint.a);kind=bone.w/255.;
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
 }`;
 
 // kind: 0 loose tuft, .15 feather or fur, .4 skin, .6 horn, 1 eye
 const FRAG = SHADOW + LIGHT + `
-varying vec3 wn;varying vec2 vUv2;varying vec4 vTint;varying float kind;
-uniform sampler2D map;uniform vec2 texel;uniform float bump,wet,lid;
+varying vec3 wn,vRel;varying vec2 vUv2;varying vec4 vTint;varying float kind;
+uniform sampler2D map;uniform vec2 texel;uniform float bump,wet,lid,legs,lift,shell;
 float hgt(vec2 u){return lum(texture2D(map,u).rgb)-lum(texture2D(map,u,3.).rgb);}
 void main(){
- vec4 t=texture2D(map,vUv2);
- float a=t.a*(1.+.35*clamp(log2(max(length(dFdx(vUv2)/texel),length(dFdy(vUv2)/texel))+.001),0.,4.));
+ vec4 t=texture2D(map,vUv2),loose=texture2D(map,vUv2,-1.7);
+ if(kind<.08)t=vec4(loose.rgb,loose.a*.75); // loose feathers stay filaments instead of filling up to a tile
+ float a=t.a*(1.+.35*clamp(log2(max(length(dFdx(vUv2)/texel),length(dFdy(vUv2)/texel))+.001),0.,4.)*step(.08,kind));
  if(t.a<.06||!(a>mix(.16,.4,mirroring)))discard;
  vec3 V=normalize(cameraPosition-wp),N=normalize(wn);
  if(dot(N,V)<-.02&&(kind<.08||bump==0.))N=-N;
  vec3 alb=lin(t.rgb)*vTint.rgb;
+ float foot=max(length(dFdx(vUv2)/texel),length(dFdy(vUv2)/texel)); // texels per pixel
  float ao=vTint.a,eye=smoothstep(.8,.95,kind),skin=smoothstep(.22,.38,kind)*(1.-eye),tuft=1.-smoothstep(.04,.1,kind);
+ // a carapace is olive brown; the scan's sky glare on its top does not belong in the skin colour
+ alb=mix(alb,min(alb,vec3(.13,.112,.075)*(.55+1.1*lum(alb)/.2)),shell*smoothstep(.1,.3,lum(alb)));
+ // wading legs: dusty olive grey, paler at the joints, not the black of the photograph's shadow
+ float leg=skin*(1.-smoothstep(.40,.50,wp.y-water))*legs;
+ alb=mix(alb,mix(vec3(.115,.112,.085),vec3(.30,.27,.20),smoothstep(.02,.16,lum(alb))),leg*.85);
+ ao=mix(ao,max(ao,.8),leg);
  if(lid>.5){alb=mix(alb,vec3(.16,.15,.14),eye);eye=0.;} // blink
  // relief from the fine tones of the photograph
  if(tuft<.5&&eye<.5){
-  vec3 px=dFdx(wp),py=dFdy(wp);vec2 ux=dFdx(vUv2),uy=dFdy(vUv2);
+  vec3 px=dFdx(vRel),py=dFdy(vRel);vec2 ux=dFdx(vUv2),uy=dFdy(vUv2);
   float h=hgt(vUv2),hx=hgt(vUv2+ux)-h,hy=hgt(vUv2+uy)-h;
   vec3 r1=cross(py,N),r2=cross(N,px);float det=dot(px,r1);
-  vec3 g=(hx*r1+hy*r2)*sign(det)*bump;
+  vec3 g=(hx*r1+hy*r2)*sign(det)*bump*smoothstep(.25,.9,foot)*(1.-smoothstep(1.,3.,foot));
   N=normalize(abs(det)*N-clamp(g,-abs(det),abs(det)));
  }
  float sh=sunshade(wp+normalize(wn)*.006);
@@ -98,6 +106,8 @@ void main(){
  // under trees much of the blue sky is replaced by light off grass and mud
  vec3 amb=skyLight(N);
  c+=ao*alb*(mix(amb,lum(amb)*vec3(1.06,1.,.90),.65)*1.3-amb);
+ // the sunlit bar and the bright water throw light up under a bird or turtle that stands against the sun
+ c+=ao*alb*(1.-eye)*(sunColor*.16+.10)*vec3(1.03,1.,.93)*(.75-.35*N.y)*(1.-.5*max(dot(N,sun),0.))*lift;
  gl_FragColor=vec4(haze(c),clamp(a*1.25,0.,1.));
 }`;
 
@@ -106,7 +116,7 @@ const plain = () => { if (!white) { white = new ye.DataTexture(new Uint8Array([2
 function material(name, bones, o = {}) {
   const map = tex["a_" + name] || plain(), im = map.image, N = bones.length;
   map.wrapS = map.wrapT = ye.ClampToEdgeWrapping; map.anisotropy = 8;
-  const uniforms = { ...St, bones: { value: bones }, map: { value: map }, size: { value: head[name].size }, texel: { value: new ye.Vector2(1 / im.width, 1 / im.height) }, bump: { value: o.bump ?? 0.004 }, wet: { value: o.wet ?? 1 }, lid: { value: 0 } };
+  const uniforms = { ...St, bones: { value: bones }, map: { value: map }, size: { value: head[name].size }, texel: { value: new ye.Vector2(1 / im.width, 1 / im.height) }, bump: { value: o.bump ?? 0.004 }, wet: { value: o.wet ?? 1 }, legs: { value: o.legs ?? 0 }, lift: { value: o.lift ?? 0 }, shell: { value: o.shell ?? 0 }, lid: { value: 0 } };
   const m = new ye.ShaderMaterial({ uniforms, side: ye.DoubleSide, alphaToCoverage: !0, vertexShader: VERT(N), fragmentShader: FRAG });
   m.userData.depth = new ye.ShaderMaterial({ uniforms, side: ye.DoubleSide, colorWrite: !1, vertexShader: VERT(N), fragmentShader: "varying vec2 vUv2;uniform sampler2D map;void main(){if(texture2D(map,vUv2).a<.4)discard;gl_FragColor=vec4(1.);}" });
   return m;
@@ -183,7 +193,7 @@ export function animal(name) {
   return g;
 }
 const FAR2 = (26 * 65) ** 2; // 26 m at the normal lens
-const OPT = { heron: { bump: 0.004 }, kingfisher: { bump: 0.0015, wet: 0 }, turtle: { bump: 0.0022 }, deer: { bump: 0, wet: 0 }, vulture: { bump: 0, wet: 0 } };
+const OPT = { heron: { bump: 0.004, legs: 1, lift: 1 }, kingfisher: { bump: 0.0015, wet: 0, lift: 0.5 }, turtle: { bump: 0.0022, lift: 0.9, shell: 1 }, deer: { bump: 0, wet: 0 }, vulture: { bump: 0, wet: 0 } };
 
 // ---- fish: shoals in the pools, seen from above through brown-green water
 const FISH_V = `
@@ -194,7 +204,10 @@ void main(){
  p.x+=sin(beat.x-5.*flex)*(.012+.095*flex*flex)*beat.y*size*1.1;
  vec4 w=instanceMatrix*vec4(p,1.);
  wp=w.xyz;wn=mat3(instanceMatrix)*normal;st=uv;
- gl_Position=cameraPosition.y<level?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*w;
+ mat4 PV=projectionMatrix*viewMatrix;gl_Position=cameraPosition.y<level?vec4(2.,2.,2.,1.):PV*w;
+ // depth of the spot on the surface where it shows, so the sheet does not hide it but logs and stones do
+ float u=clamp((cameraPosition.y-level-.004)/max(cameraPosition.y-w.y,.01),0.,1.);vec4 s=PV*vec4(mix(cameraPosition,w.xyz,u),1.);
+ if(cameraPosition.y>=level)gl_Position.z=s.z/s.w*gl_Position.w;
 }`;
 const FISH_F = SHADOW + LIGHT + `
 uniform sampler2D map;uniform float level;varying vec2 st;varying vec3 wn;
@@ -207,8 +220,9 @@ void main(){
  // rippled light from the surface
  float web=sin(wp.x*31.+time*1.3+sin(wp.z*17.-time))*sin(wp.z*27.-time*1.1+sin(wp.x*19.));
  vec3 c=surf(a,N,V,.42,1.,sh*(1.+.45*web));
- c=mix(vec3(.060,.062,.030)*(.35+.65*sh),c,exp(-down*vec3(2.0,1.7,2.9)));
- gl_FragColor=vec4(haze(c),1.);
+ c=mix(vec3(.060,.062,.030)*(.35+.65*sh),c*1.35,exp(-down*vec3(1.6,1.35,2.5)));
+ float F=.02+.98*pow(1.-max(V.y,0.),5.); // what the surface mirrors instead
+ gl_FragColor=vec4(haze(c),exp(-down*1.9)*(1.-F)*(1.-F)*.85*smoothstep(13.,5.,distance(cameraPosition,wp))*smoothstep(.45,.7,t.a));
 }`;
 const POOLS = [925.8, 43, 95, 166, 265, 342, 425, 505, 596, 683, 734, 805, 874, 981, 1036, 1092, 1147, 1195, 1261, 1316, 1396, 1465, 1516, 1597, 1650, 1715];
 
@@ -219,10 +233,10 @@ export function wildGame({ along, ground, lake, cell }) {
   const school = (name, n) => {
     const g = geometry(name), map = tex["a_" + name], phase = new ye.InstancedBufferAttribute(new Float32Array(2 * n), 2);
     phase.setUsage(ye.DynamicDrawUsage); g.setAttribute("beat", phase);
-    const m = new ye.ShaderMaterial({ uniforms: { ...St, level, map: { value: map }, size: { value: head[name].size } }, side: ye.DoubleSide, vertexShader: FISH_V, fragmentShader: FISH_F });
+    const m = new ye.ShaderMaterial({ uniforms: { ...St, level, map: { value: map }, size: { value: head[name].size } }, side: ye.DoubleSide, transparent: !0, vertexShader: FISH_V, fragmentShader: FISH_F });
     m.userData.skip = !0; // no shadow pass: they are under water and would shade the bed twice
     const batch = new ye.InstancedMesh(g, m, n);
-    batch.frustumCulled = !1; batch.count = 0; batch.instanceMatrix.setUsage(ye.DynamicDrawUsage); At.add(batch);
+    batch.frustumCulled = !1; batch.renderOrder = 1; batch.count = 0; batch.instanceMatrix.setUsage(ye.DynamicDrawUsage); At.add(batch);
     return { batch, phase, n };
   };
   const big = school("sunfish", 12), small = school("minnow", 42);

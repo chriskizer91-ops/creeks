@@ -6,6 +6,8 @@ import { bakeFar, farTrees } from "./far.js";
 import { makeGale } from "./reservoir.js";
 import { rng } from "./grow.js";
 import { makeWood } from "./wood.js";
+import { makeLichen } from "./lichen.js";
+import { buildNest } from "./nest.js";
 import { SHADOW as Zn, LIGHT as xn, Camera, stdMat, sunDir, lightUniforms, passingClouds, gustAt } from "./light.js";
 import { initHeights, groundY, buildGround, updateGround } from "./ground.js";
 import { buildStones, updateStones, stoneTop } from "./stones.js";
@@ -6243,7 +6245,9 @@ function i2() {
       [o.clone().lerp(l, 0.46), o.clone().add(Ue(1, -0.5, 1.28)), 0.07, 0.012],
       [o.clone().lerp(l, 0.72), o.clone().lerp(l, 0.5).add(Ue(0, 1.2, 0)), 0.062, 0.01],
       [o.clone().lerp(l, 0.25), o.clone().lerp(l, 0.1).add(Ue(-0.2, -0.42, -0.2)), 0.03, 0.006],
-    ]),
+      // the perch ends just past the feet in a broken, weathered stub, clear of the tail
+      { pts: [[0, -0.032, 0], ...[[0.035, -0.004], [0.062, -0.012], [0.083, -0.024]].map(([k, y]) => { let u = o.clone().sub(l).setY(0).normalize(); return [u.x * k, y - 0.032 + k * 0.25, u.z * k]; })], r: [0.031, 0.029, 0.021, 0.005] },
+    ], 4, o),
   ),
     gu("kingfisher", o, 1.25, 0.63, !1),
     Vr(
@@ -6323,78 +6327,7 @@ function ze(i = 0, e = 1) {
   return ((yu = (Math.imul(yu, 1664525) + 1013904223) >>> 0), Tt(i, e, yu / 4294967296));
 }
 var oa = () => ze(0, jt),
-  ca = (i) => i[Math.floor(ze(0, i.length))],
-  ka = [0.76, 0.65, 0.51],
-  r2 = [0.39, 0.34, 0.29],
-  _u = [1.31, 1.25, 1.12],
-  I1 = Ue(0, 1, 0);
-function Mu() {
-  let i = [],
-    e = [],
-    t = [],
-    n = [];
-  function a(o, c, l = ka, d = 5) {
-    let u = ze(),
-      p,
-      h = oa();
-    o.forEach((b, g) => {
-      let m = o[Math.max(g - 1, 0)],
-        f = o[Math.min(g + 1, o.length - 1)];
-      u += b.distanceTo(m) * 0.77;
-      let v = f.clone().sub(m).normalize();
-      p || (p = Math.abs(v.y) > 0.94 ? Ue(1, 0, 0) : Ue(0, 1, 0));
-      let x = v.clone().cross(p).normalize();
-      p = x.clone().cross(v).normalize();
-      let y = c[g];
-      for (let T = 0; T <= d; T++) {
-        let S = h + (jt * T) / d,
-          A = i.length / 3,
-          E = b
-            .clone()
-            .addScaledVector(x, st(S) * y)
-            .addScaledVector(p, Je(S) * y);
-        (i.push(E.x, E.y, E.z),
-          e.push(...l),
-          t.push((T / d) * Math.max(0.04, jt * c[0]) * 0.81, u),
-          g && T && n.push(A - d - 2, A - 1, A, A - d - 2, A, A - d - 1));
-      }
-    });
-  }
-  function r() {
-    let o = new ye.BufferGeometry();
-    return (
-      o.setAttribute("position", new ye.Float32BufferAttribute(i, 3)),
-      o.setAttribute("hue", new ye.Float32BufferAttribute(e, 3)),
-      o.setAttribute("uv", new ye.Float32BufferAttribute(t, 2)),
-      o.setIndex(n),
-      o.computeVertexNormals(),
-      o
-    );
-  }
-  function s(o, c, l, d, u, p, h, b, g = 0) {
-    let m = Ue(st(c), 0, Je(c)),
-      f = Ue(-Je(c), 0, st(c));
-    for (let v = 0; v < h.length; v++) {
-      let x = v / (h.length - 1),
-        y = u * h[v],
-        T = o
-          .clone()
-          .addScaledVector(m, l * x)
-          .addScaledVector(I1, d * x + 4 * p * x * (1 - x));
-      for (let S = -1; S <= 1; S++) {
-        let A = T.clone().addScaledVector(f, y * S);
-        A.y += y * (S * g + Math.abs(S) * 0.19);
-        let E = i.length / 3,
-          M = (S === 0 ? 1.17 : 0.9) * (0.72 + 0.28 * x);
-        (i.push(A.x, A.y, A.z),
-          e.push(b[0] * M, b[1] * M, b[2] * M),
-          t.push((S + 1) * 0.5, x),
-          v && S > -1 && n.push(E - 4, E - 1, E, E - 4, E, E - 3));
-      }
-    }
-  }
-  return { stem: a, get: r, blade: s };
-}
+  ca = (i) => i[Math.floor(ze(0, i.length))];
 // the tree that holds the hanging nest, and the nest itself (origin = nest centre)
 var NEST = (() => {
   let p = [
@@ -6409,62 +6342,6 @@ var NEST = (() => {
     );
   return p;
 })();
-function z6() {
-  let { stem: i, get: e } = Mu(),
-    t = (s, o, c) => Ue(s, o, c);
-  function n(s, o, c = 0) {
-    let l = (0.082 - 0.013 * s) * Math.sqrt(1 - (1 - s) ** 2) + c;
-    return t(Math.cos(o) * l, (s - 0.45) * 0.121 + 0.011 * Math.cos(2 * o) * s, Math.sin(o) * l);
-  }
-  let a = 38,
-    r = 10;
-  for (let s = 0; s < r; s++) {
-    let o = [];
-    for (let c = 0; c <= a; c++) o.push(n((s + 0.22) / r, (c / a) * jt, s > 0.5 ? ze(-0.002, 0.002) : 0));
-    i(
-      o,
-      o.map(() => 0.0095),
-      s < 6 ? r2 : ka,
-      6,
-    );
-  }
-  for (let s = 0; s < 234; s++) {
-    let o = ze(0.02, 1.08),
-      c = oa(),
-      l = ze(-0.4, 0.44),
-      d = ze(0.0011, 0.0029),
-      u = [];
-    for (let p = 0; p < 7; p++) {
-      let h = c + p * 0.193,
-        b = o + (l * (p - 3)) / 6;
-      u.push(n(Math.max(0.002, Math.min(1.08, b)), h, ze(0.004, 0.014)));
-    }
-    i(
-      u,
-      u.map((p, h) => (h === 0 || h === 6 ? 5e-4 : d)),
-      ca([r2, ka, ka, _u, [1.95, 1.78, 1.53]]),
-      3,
-    );
-  }
-  for (let s of [-1, 1])
-    for (let o = 0; o < 12; o++) {
-      let c = ze(-0.05, 0.043),
-        l = (0.061 + c * 0.21) * s;
-      i(
-        [
-          t(c - 0.009, 0.014, l * 0.95),
-          t(c, 0.078, l + s * 0.013),
-          t(c, 0.086, l),
-          t(c + 0.004, 0.072, l - s * 0.012),
-          t(c + 0.018, 0.018, l * 0.84),
-        ],
-        [0.001, 0.003, 0.0021, 0.0027, 5e-4],
-        ca([_u, ka]),
-        4,
-      );
-    }
-  return e();
-}
 var P1 = [];
 function s2(i) {
   let e = new ye.ShaderMaterial({
@@ -6492,9 +6369,11 @@ function s2(i) {
   vec3 N=normalize(n);
   vec3 V=normalize(cameraPosition-wp);if(dot(N,V)<0.)N=-N;
   float grain=lum(tex3(low_bark_smooth,st*vec2(4.,1.3)))/.16;
-  vec3 a=lin(mix(vec3(.47,.41,.34),wood*.6,.6))*mix(1.,clamp(grain,.3,2.2),.7);
+  vec3 a=lin(wood)*mix(1.,clamp(grain,.3,2.2),.6);
   float rim=pow(max(0.,dot(-V,sun)),3.)*pow(1.-max(dot(N,V),0.),2.);
-  vec3 c=surf(a,N,V,.8,.75,sunshade(wp+N*.01))+sunColor*a*rim*1.5;
+  float sh=sunshade(wp+N*.01);
+  // dry grass and bark paper let the low sun through
+  vec3 c=surf(a,N,V,.8,.8,sh)+sunColor*a*(rim*1.5+.35*sh*max(-dot(N,sun),0.));
   gl_FragColor=vec4(haze(c),1.);
  }`,
   });
@@ -6508,7 +6387,9 @@ function s2(i) {
   }
   let n = 622.566 * ae,
     a = 659.97 * ae;
-  t(z6(), n, Mt(n, a) + 1.37, a + 1.35, 1, 0, 21);
+  for (let u = 0; u < 3743; u++) ze(); // what the first nest drew: keeps the brush around the finds where it was
+  t(new ye.BufferGeometry(), n, Mt(n, a) + 1.37, a + 1.35, 1, 0, 21);
+  { let g = P1[P1.length - 1].mesh; setTimeout(() => (g.geometry = buildNest()), 200); } // woven while the title shows
   { let g = Trees.snag(NEST, 3, Ue(n, Mt(n, a) + 1.37, a + 1.35)); P1.push({ mesh: g, x: n, z: a, d2: 1600 }); }
   for (let [u, p, h] of [
     [620.3, 663, 0.91],
@@ -6727,6 +6608,7 @@ function o2(i, e) {
   for (let t of P1) t.mesh.visible = (t.x - i) ** 2 + (t.z - e) ** 2 < t.d2;
 }
 var Trees,
+  Lichen,
   Wood,
   l2 = [],
   Ja = new ye.Object3D();
@@ -6880,7 +6762,9 @@ async function f2(i) {
   plantWoods({ T: Trees, add: (k, x, z, h, sink) => Ya(k, x, z, h, ze(0, jt), sink), along: An, rt, cell: ae, ground: Mt, trees: i, spots: c2, canopy: land.canopy });
   farTrees(Trees, Mt, rng(4711));
   gale = makeGale({ St, scene: At, ground: Mt, mobile });
-  Trees.finish();
+  Trees.finish([[429.102 * ae, 544.094 * ae + 1.3, 40], [674.239 * ae, 748.002 * ae + 1.7, 34], [709.171 * ae, 692.8 * ae + 1.4, 30]]);
+  Lichen = makeLichen({ St, scene: At, Trees, ground: Mt, trail: Vi });
+  P1.push(...Lichen.limbs);
 }
 function p2(i, e, t, n) {
   o2(i, e);
@@ -8468,7 +8352,7 @@ av().catch((i) => {
 // Test hook: open the page with #lw to drive the camera from tools/shots.mjs
 if (location.hash.startsWith("#lw"))
   window.__lw = {
-    St, scene: At, camera: je, finds: Nt, trail: Vi, ye, renderer: () => B1, ground: Mt, along: An, state: Ht,
+    St, scene: At, camera: je, finds: Nt, trail: Vi, get lichen() { return Lichen.spots; }, ye, renderer: () => B1, ground: Mt, along: An, state: Ht,
     play() { _e("start").click(); },
     spot(i) { $l(i); },
     // x,z in metres, h = eye height above ground (or absolute when abs), yaw/pitch in radians

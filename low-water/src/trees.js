@@ -2,6 +2,7 @@
 // Use: T = makeTrees({...}); T.add(kind, x, y, z, height, yaw); T.finish(); T.update(x, z, hidden) whenever the camera has moved.
 import * as ye from "three";
 import { SHADOW, LIGHT } from "./light.js";
+import { ROSETTES } from "./lichen.js";
 import { SPECIES, grow, meshes, rng, Ribbons, Tubes } from "./grow.js";
 
 // ranges in metres for a 14 m tree: start and end of each cross-fade
@@ -79,7 +80,7 @@ void main(){
  #ifndef CASTER
  w=smoothstep(band.x,mix(band.x,band.y,.5),d)*(1.-smoothstep(mix(band.z,band.w,.5),band.w,d));
  if(mirroring>.5)w=max(w,step(d,band.y)*NEARMIRROR);
- w*=smoothstep(.3,1.1,distance(cameraPosition,p));
+ w*=smoothstep(.1,.4,distance(cameraPosition,p));
  #endif
  #endif
  vec3 S=cross(T,V);float l=length(S);S=l>1e-3?S/l:vec3(1.,0.,0.);
@@ -129,9 +130,10 @@ void main(){
 
 const TUBE_V = `
 attribute vec4 info;attribute vec3 norm;attribute float flex;attribute vec2 st;
-varying vec3 wp,vN;varying vec2 vU;varying vec4 vInfo;varying float vFade;
+varying vec3 wp,vN;varying vec2 vU;varying vec4 vInfo;varying float vFade;flat varying float vSeed;varying vec3 vRel;
 ${PLACE}
 void main(){
+ vSeed=turn.w;
  vec3 q=rot(position)*place.w,p=wind(q+place.xyz,flex*2.);
  ${BAND}
  vFade=1.;
@@ -143,32 +145,57 @@ void main(){
  #else
  vFade=(d>=a||(mirroring>.5&&NEARMIRROR>.5))&&d<b?1.:0.;
  #endif
+ #ifndef SOLID
+ // a twig right at the lens thins away smoothly
+ if(info.y<.99)p-=rot(norm)*info.y*.12*place.w*(1.-smoothstep(.12,.34,distance(cameraPosition,p)));
  #endif
  #endif
- wp=p;vN=rot(norm);vU=st*place.w;vInfo=info;
+ #endif
+ wp=p;vRel=p-cameraPosition;vN=rot(norm);vU=st*place.w;vInfo=info;
  gl_Position=vFade<=0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);
 }`.replace("uniform vec3 eye", "uniform float mirroring;uniform vec3 eye");
 const TUBE_F = SHADOW + LIGHT + BAKEOUT + `
-varying vec3 vN;varying vec2 vU;varying vec4 vInfo;varying float vFade;
-uniform sampler2D bark,barkN,smoothB;uniform vec3 tint,twigA,twigB;uniform float dim;
+varying vec3 vN;varying vec2 vU;varying vec4 vInfo;varying float vFade;flat varying float vSeed;varying vec3 vRel;
+uniform sampler2D bark,barkN,smoothB;uniform vec3 tint,twigA,twigB;uniform float dim,lich;
 float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+1.),f.x),f.y);}
+` + ROSETTES + `
 void main(){
  #ifdef FADES
  if(vFade<.999&&vFade<ign(gl_FragCoord.xy+13.))discard;
  #endif
- #if !defined(BAKE)
- if(smoothstep(.1,.4,distance(wp,cameraPosition))<ign(gl_FragCoord.xy))discard;
- #endif
  vec2 uv=vU/dim;
  float thick=vInfo.y*.12/max(.01,1.); // radius in metres
  vec3 N=normalize(vN),G=N;
- vec3 a=tex3(bark,uv)*tint,m=texture2D(barkN,uv).rgb;
- float fine=1.-smoothstep(.02,.075,thick);
+ float fine=1.-smoothstep(.02,.075,thick),groove=1.,shut=1.;
+ vec3 a,m;
+ #ifndef BAKE
+ // deep bark: look into the furrows, keep the sun out of them
+ vec3 dp=dFdx(vRel),dq=dFdy(vRel),b0=cross(dq,G),t0=cross(G,dp);vec2 du=dFdx(uv),dv=dFdy(uv);
+ vec3 T=b0*du.x+t0*dv.x,B=b0*du.y+t0*dv.y;
+ {
+  vec3 E=-vRel;float dist=length(E),near=(1.-smoothstep(5.,14.,dist))*(1.-fine),det=dot(dp,b0);E/=dist;
+  if(near>0.&&abs(det)>1e-12){
+   vec3 gu=T/det,gv=B/det;float deep=.022*near,nv=max(dot(E,G),.3);
+   vec2 st=vec2(dot(E,gu),dot(E,gv))/nv*deep;
+   float h=textureGrad(barkN,uv,du,dv).b;uv-=st*(.45-h);h=textureGrad(barkN,uv,du,dv).b;uv-=st*(.3-h)*.5;
+   h=textureGrad(barkN,uv,du,dv).b;
+   vec2 sl=vec2(dot(sun,gu),dot(sun,gv))*.007;
+   shut=1.-near*.8*smoothstep(.03,.22,max(textureGrad(barkN,uv+sl,du,dv).b-h,textureGrad(barkN,uv+sl*2.2,du,dv).b-h-.05));
+  }
+ }
+ a=lin(textureGrad(bark,uv,du,dv).rgb)*tint;m=textureGrad(barkN,uv,du,dv).rgb;
+ // height against its surroundings: dark furrows, worn grey ridges
+ float hd=m.z-textureLod(barkN,uv,5.5).z;groove=mix(mix(.34,1.16,smoothstep(-.13,.10,hd)),1.,fine*.8);
+ a*=groove*mix(vec3(1.06,1.,.92),vec3(.98,1.,1.02),smoothstep(-.05,.1,hd));
+ #else
+ a=tex3(bark,uv)*tint*.92;m=texture2D(barkN,uv).rgb;
+ #endif
  // young wood is smoother and carries the twig colour
  vec3 y=mix(twigA,twigB,vInfo.w)*mix(1.,clamp(lum(tex3(smoothB,vU*1.7))/.15,.3,2.2),.8);
  y*=.8+.5*vn(vU*vec2(60.,14.));
  a=mix(a,y,fine*.85);
+ a=mix(a,lum(a)*vec3(1.05,1.,.93),.35)*.9; // January bark is greyer than the scans
  float patchy=vn(vU*vec2(2.3,.9)+vInfo.w*40.);
  #ifdef SYC
  // sycamore: brown plates low down, then peeling to cream, grey and olive
@@ -182,11 +209,9 @@ void main(){
  #endif
  #ifndef BAKE
  {
-  vec3 dp=dFdx(wp),dq=dFdy(wp);vec2 du=dFdx(uv),dv=dFdy(uv);
-  vec3 b=cross(dq,G),t=cross(G,dp),T=b*du.x+t*dv.x,B=b*du.y+t*dv.y;
   float k=inversesqrt(max(dot(T,T),dot(B,B))+1e-20);
   vec2 g=(m.xy*2.-1.)*(1.-.45*fine);
-  N=normalize(N+(T*g.x-B*g.y)*k*1.25);
+  N=normalize(N+(T*g.x-B*g.y)*k*1.7);
  }
  #endif
  float ao=vInfo.x*mix(1.,.45+.65*m.z,1.-fine);
@@ -194,6 +219,18 @@ void main(){
  #ifndef SYC
  float li=smoothstep(.62,.8,vn(vU*vec2(17.,11.)+vInfo.w*9.)*.6+patchy*.55)*(.35+.3*G.y);
  a=mix(a,vec3(.27,.285,.235),li*.55*(1.-fine*.5));
+ {
+  // shield lichens: some trees carry hundreds, most a few; they like the lit, damp upper side of leaning wood
+  float load=lich*mix(.10,.95,smoothstep(.45,1.,fract(vSeed*7.31+.2)))*(.55+.45*patchy)*(.8+.5*G.y)*smoothstep(.05,.5,vInfo.z*4.);
+  #ifdef BAKE
+  a=mix(a,vec3(.33,.37,.33),lich*.14);
+  #else
+  vec4 ro=rosettes(vU,load);
+  // the grain of the scan ends at a millimetre; nearer than arm's length finer crumbs take over
+  float clo=1.-smoothstep(.5,1.8,length(vRel));if(clo>0.)a*=mix(1.,.5+vn(vU*vec2(620.,330.))*.6+vn(vU*vec2(1700.,1100.))*.45,clo);
+  a=mix(a,ro.rgb,ro.a);shut=mix(shut,1.,ro.a*.7);groove=mix(groove,1.,ro.a);
+  #endif
+ }
  #endif
  a=mix(a,a*vec3(.8,.9,.66),smoothstep(.45,.9,patchy)*max(0.,-G.z*.6+.3)*.6);
  a*=mix(.7,1.,smoothstep(0.,.16,vInfo.z+patchy*.05));
@@ -202,7 +239,7 @@ void main(){
  #else
  vec3 V=normalize(cameraPosition-wp);
  float sh=sunshade(wp+G*.05+sun*.07);
- gl_FragColor=vec4(haze(surf(a,N,V,.86,ao,sh*smoothstep(-.05,.22,dot(G,sun)))),1.);
+ gl_FragColor=vec4(haze(surf(a,N,V,.86,ao*mix(.6,1.,groove),sh*shut*smoothstep(-.05,.22,dot(G,sun)))),1.);
  #endif
 }`;
 
@@ -375,7 +412,7 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile, keepOut })
   for (const m of [depthRib, depthTube, depthCard]) { m.colorWrite = false; m.userData.depth = m; }
   const fams = SETS.map((s, v) => {
     const sp = SPECIES[s.sp], m = meshes(sp, grow(sp, s.seed), s.seed, s);
-    const col = { twigA: { value: hex(s.a) }, twigB: { value: hex(s.b) }, tint: { value: new ye.Vector3(...s.tint) }, bark: { value: tex["bark_" + s.bark] }, barkN: { value: tex["bark_" + s.bark + "_n"] }, dim: { value: DIM[s.bark] } };
+    const col = { twigA: { value: hex(s.a) }, twigB: { value: hex(s.b) }, tint: { value: new ye.Vector3(...s.tint) }, bark: { value: tex["bark_" + s.bark] }, barkN: { value: tex["bark_" + s.bark + "_n"] }, dim: { value: DIM[s.bark] }, lich: { value: s.bark === "cedar" ? 0 : s.bark === "smooth" ? 1.15 : 1 } };
     const k = 14 / Math.min(15, Math.max(5, m.top)), lists = [inst(40), inst(220), inst(900), inst(360)];
     const bands = [new ye.Vector4(-2, -1, ...fade[0]), new ye.Vector4(...fade[0], ...fade[1]), new ye.Vector4(...fade[1], ...fade[2])];
     const syc = s.syc ? { SYC: 1 } : {};
@@ -433,8 +470,8 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile, keepOut })
   }
 
   // Single branches in world coordinates. sticks: [from, to, radius, end radius] or { pts: [[x,y,z]...], r: [...], side: twig count, len }, at: origin of pts
-  function snag(sticks, fam = 4, at = new ye.Vector3()) {
-    const src = { tube: new Tubes(), rib: new Ribbons() }, R = rng(31), list = { a: new ye.InstancedBufferAttribute(new Float32Array([0, 0, 0, 1]), 4), b: new ye.InstancedBufferAttribute(new Float32Array([1, 0, 0, 0.4]), 4), n: 1 };
+  function snag(sticks, fam = 4, at = new ye.Vector3(), lichen = 0.4, solid = false) {
+    const src = { tube: new Tubes(), rib: new Ribbons() }, R = rng(31), list = { a: new ye.InstancedBufferAttribute(new Float32Array([0, 0, 0, 1]), 4), b: new ye.InstancedBufferAttribute(new Float32Array([1, 0, 0, lichen]), 4), n: 1 };
     const path = (pts, rad) => {
       const n = pts.length, s = { n, lvl: 5, L: 1, r0: rad[0], P: new Float32Array(n * 3), D: new Float32Array(n * 3), R: Float32Array.from(rad) };
       pts.forEach((p, i) => { p.toArray(s.P, i * 3); pts[Math.min(n - 1, i + 1)].clone().sub(pts[Math.max(0, i - 1)]).normalize().toArray(s.D, i * 3); });
@@ -459,14 +496,14 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile, keepOut })
         const cv = new ye.CatmullRomCurve3(k.pts.map((p) => new ye.Vector3(...p).add(at))), n = (k.pts.length - 1) * 5 + 1, pts = [], rad = [];
         for (let i = 0; i < n; i++) { const f = (i / (n - 1)) * (k.r.length - 1), j = Math.min(k.r.length - 2, Math.floor(f)), u = f - j; pts.push(cv.getPoint(i / (n - 1))); rad.push((k.r[j] + (k.r[j + 1] - k.r[j]) * u) * (1 + 0.1 * Math.sin(i * 2.1))); }
         path(pts, rad); first ||= pts[0];
-        for (let i = 0; i < (k.side || 0); i++) { const t = (k.from || 0.2) + (1 - (k.from || 0.2)) * ((i + R() * 0.7) / k.side), j = Math.min(n - 1, Math.floor(t * (n - 1))), a = i * 2.4 + R(); shoot(pts[j], new ye.Vector3(Math.cos(a), 0.15 + R() * 0.7, Math.sin(a)), k.len * (0.5 + 0.8 * R()) * (1.15 - 0.6 * t), Math.min(rad[j] * 0.6, 0.003 + k.len * 0.006), k.len > 0.5 ? 2 : k.deep ?? 1); }
+        for (let i = 0; i < (k.side || 0); i++) { const t = (k.from || 0.2) + (1 - (k.from || 0.2)) * ((i + R() * 0.7) / k.side), j = Math.min(n - 1, Math.floor(t * (n - 1))), a = i * 2.4 + R(); shoot(pts[j], new ye.Vector3(Math.cos(a), 0.15 + R() * 0.7, Math.sin(a)), k.len * (0.5 + 0.8 * R()) * (1.15 - 0.6 * t), Math.min(rad[j] * 0.6, 0.0021 + k.len * 0.004), k.len > 0.5 ? 2 : k.deep ?? 1); }
       } else {
         const [p, q, r0, r1] = k, pts = stick(p, q, r0, r1, 9, 0.02);
         first ||= p;
         for (let i = 3; i < 9; i++) shoot(pts[i], new ye.Vector3((R() - 0.5) * 2, 0.3 + R(), (R() - 0.5) * 2), 0.25 + 0.35 * R(), 0.005, 1);
       }
     }
-    const group = new ye.Group(), f = fams[fam], band = { value: new ye.Vector4(-2, -1, 1e8, 1e9) }, mt = mat(TUBE_V, TUBE_F, { ...f.col, band });
+    const group = new ye.Group(), f = fams[fam], band = { value: new ye.Vector4(-2, -1, 1e8, 1e9) }, mt = mat(TUBE_V, TUBE_F, { ...f.col, band }, solid ? { SOLID: 1 } : {});
     mt.userData.depth = depthTube;
     const ball2 = new ye.Sphere(first.clone(), 6);
     for (const [kind, m] of [["tube", mt], ["rib", mat(RIB_V, RIB_F, { ...f.col, band }, {}, blend)]]) {
@@ -495,7 +532,15 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile, keepOut })
     if (keepOut?.(x, z, h)) return;
     store.push([x, y, z, h / f.top, yaw, f.v]);
   }
-  function finish() {
+  // lit: [x, z, length]: trees standing between that spot and the sun throw no shade (the plants there were photographed in sun)
+  let clear;
+  function finish(lit = []) {
+    const sx = St.sun.value.x, sz = St.sun.value.z, sl = Math.hypot(sx, sz);
+    clear = Uint8Array.from(store, (t) => +lit.some(([x, z, L]) => {
+      const al = ((t[0] - x) * sx + (t[2] - z) * sz) / sl, ac = ((t[0] - x) * sz - (t[2] - z) * sx) / sl;
+      const w = fams[t[5]].hw * t[3] + 3; // crown radius and the plot
+      return al > -w && al < L && Math.abs(ac) < w;
+    }));
     N = store.length;
     [X, Y, Z, C, SN, SC, K, SD, YAW] = Array.from({ length: 9 }, () => new Float32Array(N));
     V = new Uint8Array(N); order = new Uint32Array(N); bin = new Uint32Array(N);
@@ -530,11 +575,11 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile, keepOut })
     for (let i = 0; i < N; i++) {
       const dx = X[i] - x, dz = Z[i] - z, d2 = dx * dx + dz * dz;
       if (d2 > REACH * REACH) continue;
-      if (d2 < 9000) { // sun side first: those throw shade here
+      if (d2 < 9000 && !clear[i]) { // sun side first: those throw shade here
         const al = dx * lx + dz * lz, ac = dx * lz - dz * lx;
         if (al > -36 && al < 62 && ac > -40 && ac < 40 && (d2 < 150 || fams[V[i]].kind !== "brush")) push(fams[V[i]].lists[3], i, C[i], SN[i]);
       }
-      if (wide && d2 < 52900) push(farCast, i, YAW[i], V[i]);
+      if (wide && d2 < 52900 && !clear[i]) push(farCast, i, YAW[i], V[i]);
       if (d2 > 200 && hidden(X[i], Z[i])) continue;
       const d = Math.sqrt(d2), e = d * K[i] * zoom, L = fams[V[i]].lists;
       if (e < e0) push(L[0], i, C[i], SN[i]);

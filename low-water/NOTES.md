@@ -30,6 +30,14 @@ A walkable 3D creek (Waxahachie Creek / Buffalo Creek Wetland, Texas) on New Yea
 - `SIGHT` / `keepOut()` in game.js: lines of sight from each viewing spot to its subject, and the views on the map, where no tree is planted. Add a line there when a view gets blocked.
 - After `webglcontextlost` the page says so; on `webglcontextrestored` `Trees.rebake()` and `plants.rebake()` redraw the pictures baked at start-up. Anything new that is drawn once into a render target needs the same.
 - The creek bed of the soundscape is drops only on low water; its noise rises with the flow. The wind bed is never started.
+## Close-ups (`src/lichen.js`, `src/nest.js`)
+- Golden-eye lichen (Teloschistes chrysophthalmus), photographed on the hike of January 1, 2027, grows with shield lichen (Parmotrema, Punctelia) and strap lichen (Ramalina) on three leaning limbs: beside the trail at point 866, and near cells (741,676) and (624,660). `LIMBS` places them, `cluster()` builds the model in three levels of detail. All of it is generated, no photograph is used. It is scenery, not a journal find.
+- `ROSETTES` paints shield lichen on all bark but cedar and sycamore. How much a tree carries comes from its seed; the last but one argument of `T.snag()` sets it for a hand-placed limb.
+- `buildNest()` weaves the hanging nest. It and the close lichen model are made just after the title appears.
+- `T.finish([[x, z, length]])`: trees standing between such a spot and the sun throw no shade, so the sedge, burhead and aster patches are lit as in their photographs.
+- Near bark is shaded with its height map (furrows, sun blocked inside them). Derivatives for bumps use camera-relative positions (`vRel`): world coordinates are too coarse for a 3x close-up.
+- Fish are drawn after the water sheet with the depth of the surface above them, and carry their own share of murk.
+- Views: `lichen`, `lichenN`, `lichenW`, `lichenB`, `lichenC`, `lichenD`, `nestC`, `barkC`, `barkD`.
 
 ## Look
 Ground truth is the winter photographs inside the atlas: bare grey-brown trees, tan grass, brown leaf litter, olive water, broken white cloud with blue gaps and a veiled sun that comes and goes (`passingClouds()`), as it was on the morning of January 1, 2027. Muted colours, no painted look. The dam crest is windy: you see it, you never hear it, because synthetic wind sounds like static (`mix.wind = 0`).
