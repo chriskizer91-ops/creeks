@@ -103,7 +103,7 @@ function placeStones(along, rt) {
   // dam face toward the lake
   const axis = (c) => Math.max(427.716 - 0.15536 * c, 624.5 - 0.976 * c) + 3.75 * Math.max(0, 1 - Math.abs(427.716 - 0.15536 * c - 624.5 + 0.976 * c) / 15) ** 2;
   for (let n = 0; n < 46000; n++) {
-    const g = pick(130, 993), m = 3.3 + 24.5 * rnd() ** 1.2, f = axis(g - 0.5) - axis(g + 0.5), v = m / Math.hypot(1, f), x = g * AE - v * f, z = axis(g) * AE - v;
+    const g = pick(130, 993), m = n % 11 ? 3.3 + 24.5 * rnd() ** 1.2 : 2.8 + 2 * rnd(), f = axis(g - 0.5) - axis(g + 0.5), v = m / Math.hypot(1, f), x = g * AE - v * f, z = axis(g) * AE - v;
     if (x / AE < 110 || groundY(x, z) < 15.5) continue;
     const y = groundY(x, z), s = pick(0.42, 1) * Math.min(1, 0.62 + (m - 3.3) * 0.3), lo = y < 16.7 + rnd() * 0.6;
     put(any(rip), x, z, s, pick(0.15, 0.4), 1, lo ? pick(1, 1.4) : pick(0.36, 0.78), lo ? 0.8 : rnd() < 0.25 ? 0.1 : 0.75, pick(0.7, 1));

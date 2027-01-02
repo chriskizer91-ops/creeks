@@ -1,11 +1,13 @@
-// Water: creek, Heron Lake, the spillway pool and Bardwell Lake share one shader.
+// Water: creek, Heron Lake and the spillway pool share one shader; Bardwell Lake has its own (reservoir.js).
 // Colour out is premultiplied: reflection * F + scatter * (1-T), alpha 1 - T*(1-F), so the ground shows through by T.
 // Slopes come from a small tile of real waves (dispersion relation) redrawn every frame; its mips keep the slope variance,
 // which becomes blur of the reflection and width of the sun glitter.
 import * as ye from "three";
 import { SHADOW, LIGHT } from "./light.js";
+import { farUniforms } from "./far.js";
+import { RES_FRAG, RES_LEVEL, CHOP } from "./reservoir.js";
 
-const RES_LEVEL = 15.92, POOL_LEVEL = 2.53;
+const POOL_LEVEL = 2.53;
 const NOISE = `
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+1.),f.x),f.y);}`;
@@ -49,10 +51,7 @@ void main(){
  // calm slicks and ruffled patches
  float big=vn(p*.045+time*.011),mid=vn(p*.19-time*.023+7.);
  float ruff=smoothstep(.34,.82,big*.62+mid*.38);
- #ifdef RESERVOIR
- float gust=.3+1.05*smoothstep(.2,.85,vn(p*.011+time*.006)*.6+vn(p*.047-time*.02)*.4);
- float a0=.05*gust,a1=.062*gust,a2=.07*gust;
- #elif defined(LAKE)
+ #ifdef LAKE
  float a0=.006+.006*ruff,a1=.003+.026*ruff,a2=.0015+.03*ruff*ruff;
  #elif defined(POOL)
  float a0=.006,a1=.012+.016*ruff,a2=.01+.022*ruff;
@@ -66,18 +65,11 @@ void main(){
  float w0=1.-abs(f0*2.-1.),w1=1.-w0;
  if(run<.002){w0=1.;w1=0.;}
  add(S,var,oct(o0,19.,.87,.49,0.),a0);
- #ifdef RESERVOIR
- add(S,var,oct(p,61.,.99,.14,0.),.034*gust);
- #endif
  vec3 t1=oct(o0,4.7,.96,-.28,0.)*vec3(w0,w0,w0),t2=oct(o0,1.31,.55,.83,0.)*vec3(w0,w0,w0);
  if(w1>0.){t1+=oct(o1,4.7,.96,-.28,0.)*w1;t2+=oct(o1,1.31,.55,.83,0.)*w1;}
  add(S,var,t1,a1);add(S,var,t2,a2);
  G=S;
- #ifdef RESERVOIR
- {vec3 g=oct(p,4.7,.96,-.28,-2.5),h=oct(p,1.31,.55,.83,-3.);G=S+(g.xy-t1.xy)*a1+(h.xy-t2.xy)*a2;}
- #else
  G=S+(oct(o0,1.31,.55,.83,-1.5).xy-t2.xy)*a2*w0;
- #endif
  #ifdef CREEK
  // rings from skipped stones and feet
  for(int i=0;i<6;i++){
@@ -146,16 +138,14 @@ void main(){
   refl=skyLod(R,min(1.+sg*26.,6.));
   #ifdef POOL
   refl=mix(vec3(.16,.13,.085)+.1*hazeColor(dot(R,sun)),refl,smoothstep(.01,.07,R.y));
-  #elif !defined(RESERVOIR)
+  #else
   refl=mix(vec3(.11,.092,.07)+.05*hazeColor(dot(R,sun)),refl,smoothstep(.06,.24,R.y+(vn(p*.3+R.xz*9.)-.5)*.1));
   #endif
  }
  // light coming back out of the silty water
  vec3 up=skyLight(vec3(0.,1.,0.))+sunColor*.035;
  vec3 E=sunColor*sun.y*s+up,Ew=sunColor*sun.y*(.1+.9*s)+up; // silt spreads sunlight into the shade
- #ifdef RESERVOIR
- vec3 body=vec3(.050,.066,.058);float k=2.;
- #elif defined(LAKE)
+ #ifdef LAKE
  vec3 body=vec3(.072,.070,.034);float k=.95;
  #elif defined(POOL)
  vec3 body=vec3(.030,.060,.056);float k=1.1;
@@ -201,30 +191,32 @@ void main(){
 
 // The tile of waves
 class Waves {
-  constructor(size) {
-    const N = 44, w = [];
+  // N waves of `from`..`to` periods per tile of `metres`, spread over the directions; `steep` sharpens the crests
+  constructor(size, { N = 44, from = 1.4, to = 23, spread = 1.9, metres = 2.4, steep = 0.18, falloff = 0.02, back = 0.12 } = {}) {
+    const w = [];
     let seed = 77; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const sum = [];
     while (w.length < N) {
-      const m = Math.exp(Math.log(1.4) + rnd() * Math.log(23 / 1.4));
-      const t = (rnd() + rnd() + rnd() - 1.5) * 1.9 + (rnd() < 0.12 ? Math.PI : 0);
+      const m = Math.exp(Math.log(from) + rnd() * Math.log(to / from));
+      const t = (rnd() + rnd() + rnd() - 1.5) * spread + (rnd() < back ? Math.PI : 0);
       const x = Math.round(m * Math.cos(t)), y = Math.round(m * Math.sin(t));
       if (!x && !y) continue;
-      w.push([x, y, rnd() * 6.283]); sum.push(1 / (1 + Math.hypot(x, y) * 0.02));
+      w.push([x, y, rnd() * 6.283]); sum.push(1 / (1 + Math.hypot(x, y) * falloff));
     }
     const e = Math.sqrt(sum.reduce((a, b) => a + (b * b) / 2, 0));
     this.w = w.map(([x, y, p], i) => {
-      const k = (2 * Math.PI * Math.hypot(x, y)) / 2.4; // the tile is about 2.4 m for timing
+      const k = (2 * Math.PI * Math.hypot(x, y)) / metres;
       return { x, y, p, a: sum[i] / e, om: Math.sqrt(9.81 * k + 7.3e-5 * k ** 3) };
     });
     this.v = this.w.map((q) => new ye.Vector4(q.x * 2 * Math.PI, q.y * 2 * Math.PI, q.a / Math.hypot(q.x, q.y), q.p));
+    const hr = Math.sqrt(this.v.reduce((a, q) => a + (q.z * q.z) / 2, 0)).toFixed(4); // the fourth channel is the height, rms 1
     this.target = new ye.WebGLRenderTarget(size, size, { type: ye.HalfFloatType, depthBuffer: !1, generateMipmaps: !0, minFilter: ye.LinearMipmapLinearFilter, magFilter: ye.LinearFilter, wrapS: ye.RepeatWrapping, wrapT: ye.RepeatWrapping, anisotropy: 4 });
     this.cam = new ye.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.scene = new ye.Scene();
     const q = new ye.Mesh(new ye.PlaneGeometry(2, 2), new ye.ShaderMaterial({
       uniforms: { w: { value: this.v } }, depthTest: !1, depthWrite: !1,
       vertexShader: "varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}",
-      fragmentShader: `varying vec2 u;uniform vec4 w[${N}];void main(){vec2 s=vec2(0.);for(int i=0;i<${N};i++){vec4 q=w[i];float f=dot(u,q.xy)-q.w;s+=q.xy*.15915494*q.z*(cos(f)+.18*cos(2.*f));}gl_FragColor=vec4(s,dot(s,s),1.);}`,
+      fragmentShader: `varying vec2 u;uniform vec4 w[${N}];void main(){vec2 s=vec2(0.);float h=0.;for(int i=0;i<${N};i++){vec4 q=w[i];float f=dot(u,q.xy)-q.w;h+=q.z*sin(f);s+=q.xy*.15915494*q.z*(cos(f)+${steep}*${steep > 0.3 ? "sin" : "cos"}(2.*f));}gl_FragColor=vec4(s,dot(s,s),h/${hr});}`,
     }));
     q.frustumCulled = !1;
     this.scene.add(q);
@@ -279,7 +271,7 @@ export function initWater(env) {
   const flowMap = new ye.DataTexture(flow, fw, fh); flowMap.minFilter = flowMap.magFilter = ye.LinearFilter; flowMap.needsUpdate = !0;
   const flowBox = new ye.Vector4(bx * cell, bz * cell, 1 / (bw * cell), 1 / (fh * fs * cell));
 
-  const waves = new Waves(mobile ? 256 : 512);
+  const waves = new Waves(mobile ? 256 : 512), chop = new Waves(mobile ? 128 : 256, { N: 40, from: 2.2, to: 21, spread: 1.15, metres: CHOP, steep: 0.42, falloff: 0.05, back: 0 });
   const mirror = new ye.WebGLRenderTarget(64, 64, { type: ye.HalfFloatType, generateMipmaps: !0, minFilter: ye.LinearMipmapLinearFilter, samples: mobile ? 0 : 4 });
   const share = { waves: { value: waves.target.texture }, ref: { value: mirror.texture }, res: { value: new ye.Vector2(1, 1) }, proj: { value: new ye.Vector2(1, 1) }, flowMap: { value: flowMap }, flowBox: { value: flowBox } };
   const none = () => Array.from({ length: 6 }, () => new ye.Vector3(0, 0, -99));
@@ -288,7 +280,7 @@ export function initWater(env) {
     const m = new ye.ShaderMaterial({
       defines: { ...defines, TAPS: mobile ? 3 : 5, REFSCALE: scale.toFixed(2) },
       uniforms: { ...St, ...share, bed: { value: bed }, bedBox: { value: box }, refOn: { value: 0 }, rings: { value: none() }, piers: { value: Array.from({ length: 8 }, () => new ye.Vector3(0, -1e4, 1)) }, ...more },
-      vertexShader: VERT, fragmentShader: FRAG, transparent: !0, side: ye.DoubleSide,
+      vertexShader: VERT, fragmentShader: defines.RESERVOIR ? RES_FRAG : FRAG, transparent: !0, side: ye.DoubleSide,
       blending: ye.CustomBlending, blendSrc: ye.OneFactor, blendDst: ye.OneMinusSrcAlphaFactor, blendSrcAlpha: ye.OneFactor, blendDstAlpha: ye.OneMinusSrcAlphaFactor,
     });
     m.userData.skip = !0;
@@ -329,8 +321,8 @@ export function initWater(env) {
   const lake = put(grid([...wet].map((k) => [k % 1e3, Math.floor(k / 1e3)]), 1), mat({ LAKE: 1, FLOATS: 1 }, fineT, fineBox, { flow: { value: 0.012 } }));
   lake.visible = !1; lake.position.y = lakeLevel;
 
-  const big = put(new ye.PlaneGeometry(5200, 2600).translate(0, 650, 0), mat({ RESERVOIR: 1 }, coarseT, coarseBox));
-  big.rotation.order = "YXZ"; big.rotation.set(-Math.PI / 2, 0.16, 0); big.position.set(675, RES_LEVEL, -114);
+  const big = put(new ye.PlaneGeometry(13600, 7000).translate(0, 2850, 0), mat({ RESERVOIR: 1 }, coarseT, coarseBox, { chop: { value: chop.target.texture }, ...farUniforms }));
+  big.rotation.order = "YXZ"; big.rotation.set(-Math.PI / 2, 0.16, 0); big.position.set(675, RES_LEVEL + 0.14, -114); // lifted a little: the shader lets the swash run up and down
 
   const pool = put(new ye.PlaneGeometry(72 * cell, 67 * cell), mat({ POOL: 1 }, coarseT, coarseBox));
   pool.rotation.set(-Math.PI / 2, 0.7754, 0, "YXZ");
@@ -370,7 +362,7 @@ void main(){
   mist.renderOrder = 3; mist.material.userData.skip = !0;
 
   const sheets = [creek, lake, big, pool], eye = new ye.PerspectiveCamera(), plane = new ye.Plane(), v4 = new ye.Vector4(), q4 = new ye.Vector4();
-  let fresh = !1, ring = 0, last = -1;
+  let fresh = !1, ring = 0, last = -1, lastChop = -1;
   // which sheet the one mirror serves
   // is any of the creek in front of the lens and near enough to show a reflection?
   const frustum = new ye.Frustum(), pv = new ye.Matrix4(), at = new ye.Vector3(), ball = new ye.Sphere(at, 7);
@@ -402,9 +394,12 @@ void main(){
       share.res.value.set(w, h);
       const e = camera.projectionMatrix.elements;
       share.proj.value.set(e[0], e[5]);
+      big.visible = camera.position.y > 12;
+      if (big.visible && t !== lastChop) chop.update(r, (lastChop = t));
       const on = pick(camera.position);
       if (on.material.uniforms.refOn.value < 1) { for (const o of sheets) o.material.uniforms.refOn.value = +(o === on); fresh = !1; }
-      if (on === creek && !creekSeen(camera, level)) { on.material.uniforms.refOn.value = 0; r.setRenderTarget(null); return; }
+      // the lake is too rough to mirror anything but the sky
+      if (on === big || (on === creek && !creekSeen(camera, level))) { on.material.uniforms.refOn.value = 0; r.setRenderTarget(null); return; }
       if (redraw || !fresh) {
         fresh = !0;
         mirror.setSize(Math.max(8, Math.floor(w * scale)), Math.max(8, Math.floor(h * scale)));

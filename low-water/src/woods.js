@@ -4,7 +4,7 @@ import { rng } from "./grow.js";
 const CLEAR = [[917, 936], [1184, 1198], [1400, 1416]]; // heron, turtle and kingfisher stay in plain view
 
 // add(kind, x, z, height, sink) obeys the clearings around the finds; T.add is direct
-export function plantWoods({ T, add, along, rt, cell, ground, trees, spots }) {
+export function plantWoods({ T, add, along, rt, cell, ground, trees, spots, canopy }) {
   const put = add;
   add = (k, x, z, h, s) => { if (!spots.some(([a, b]) => Math.hypot(a - x, b + 0.7 - z) < 2.6)) put(k, x, z, h, s); };
   const R = rng(777), r2 = (a, b) => a + (b - a) * R(), pick = (a) => a[Math.floor(R() * a.length)];
@@ -56,6 +56,7 @@ export function plantWoods({ T, add, along, rt, cell, ground, trees, spots }) {
     const x = s === 0 || s === 2 ? v * W : s === 1 ? W + o : -o, z = s === 0 ? -o : s === 2 ? H + o : v * H;
     const g = ground(x, z);
     if (z < 600 && Math.abs(g - 13.12) < 0.6) continue; // open reservoir
+    if (canopy && R() > (canopy(x - (s === 3 ? 60 : s === 1 ? -60 : 0), z + (s === 2 ? 60 : 0)) > 3 || rt[at(x, z) + 3] > 90 ? 1 : row ? 0.06 : 0.45)) continue; // open fields keep a thin hedge
     T.add(pick(["elm", "redoak", "pecan", "clump", "cedar", "sycamore"]), x, g - 0.3, z, r2(8, 15), R() * 6.28);
   }
 }

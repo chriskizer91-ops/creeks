@@ -19,6 +19,7 @@ export const lightUniforms = () => ({
   low_sky_dome: { value: null },
   sunColor: { value: new ye.Color(1, 1, 1) }, // set every frame by passingClouds()
   sunGate: { value: 1 },
+  cloudNow: { value: new ye.Vector2(0, 1) }, // time and sunGate, for the shadows of the same clouds further off
   depthFar: { value: null },
   toSunFar: { value: new ye.Matrix4() },
 });
@@ -27,13 +28,39 @@ export const lightUniforms = () => ({
 export function passingClouds(St, t) {
   const n = 0.5 + 0.28 * Math.sin(t * 0.105 + 0.9) + 0.17 * Math.sin(t * 0.243 + 2) + 0.05 * Math.sin(t * 0.61), k = Math.min(1, Math.max(0, (n - 0.2) / 0.6)), g = 0.2 + 0.8 * k * k * (3 - 2 * k);
   St.sunGate.value = g;
+  St.cloudNow.value.set(t, g);
   St.sunColor.value.setRGB(2.3 * g, 2.06 * g, 1.7 * g);
+}
+
+// Wind blows from Bardwell Lake over the dam crest. Gusts are fronts that run with it at 9 m/s, 0 (lull) .. 1; the same
+// numbers in GLSL and JS, so grass, drifting leaves and the push on the camera agree.
+export const WIND = [0.22, 0.975];
+export const GUST = `
+float gustAt(vec2 p,float t){
+ float a=dot(p,vec2(${WIND})),b=dot(p,vec2(${WIND[1]},-${WIND[0]})),w=a*.16-t*1.45+1.3*sin(b*.045+t*.11)+.7*sin(b*.13-a*.03);
+ float e=.5+.5*sin(a*.031-t*.28+2.*sin(b*.017+t*.05)),f=.5+.5*sin(a*.52-t*4.7+1.7*sin(b*.21+2.*sin(w))),r=.5+.5*sin(w);
+ return (.5+.5*e)*(.24+.76*pow(r,1.4))*(.74+.26*f);
+}`;
+export function gustAt(x, z, t) {
+  const { sin } = Math, a = x * WIND[0] + z * WIND[1], b = x * WIND[1] - z * WIND[0], w = a * 0.16 - t * 1.45 + 1.3 * sin(b * 0.045 + t * 0.11) + 0.7 * sin(b * 0.13 - a * 0.03);
+  const e = 0.5 + 0.5 * sin(a * 0.031 - t * 0.28 + 2 * sin(b * 0.017 + t * 0.05)), r = 0.5 + 0.5 * sin(w);
+  return (0.5 + 0.5 * e) * (0.24 + 0.76 * r ** 1.4) * 0.87;
 }
 
 // Sun visibility: a sharp near map and a wide far map. Needs depthSun/toSun/depthFar/toSunFar.
 export const SHADOW = `
 uniform mat4 toSun,toSunFar;
 uniform sampler2D depthSun,depthFar;
+uniform vec2 cloudNow;
+// Shadows of the passing clouds, as a share of the sun that reaches the viewer now (sunColor already holds sunGate).
+// A cloud seen upwind arrives here when passingClouds() says so; clouds travel with the wind at 13 m/s.
+float cloudLit(vec3 p){
+ vec2 q=p.xz-cameraPosition.xz;float d=length(q);if(d<25.)return 1.;
+ float a=dot(q,vec2(.22,.975)),b=dot(q,vec2(.975,-.22)),u=cloudNow.x-a/13.;
+ u+=6.*sin(b*.0063)+2.6*sin(b*.019)*(1.+.5*sin(u*.2));
+ float n=.5+.28*sin(u*.105+.9)+.17*sin(u*.243+2.)+.05*sin(u*.61)+.17*sin(b*.0125)*sin(u*.33+1.7)+.09*sin(b*.037)*sin(u*.8);
+ return mix(1.,(.2+.8*smoothstep(.2,.8,n))/cloudNow.y,smoothstep(25.,110.,d));
+}
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 float shTap(sampler2D m,vec3 l,vec2 o,float soft){
  vec2 q=(l.xy+o)*2048.-.5,f=fract(q),a=(floor(q)+.5)/2048.;const float e=1./2048.;
@@ -41,12 +68,13 @@ float shTap(sampler2D m,vec3 l,vec2 o,float soft){
  vec4 s=smoothstep(vec4(-soft),vec4(soft),d-l.z);
  return mix(mix(s.x,s.y,f.x),mix(s.z,s.w,f.x),f.y);
 }
-float sunFarShade(vec3 p){
+float farShadeRaw(vec3 p){
  vec3 l=(toSunFar*vec4(p+vec3(0.,.16,0.),1.)).xyz*.5+.5;
  float edge=smoothstep(.42,.5,max(abs(l.x-.5),abs(l.y-.5)));
  if(edge>.999||l.z>.9995)return .8;
  return mix(shTap(depthFar,l-vec3(0.,0.,.0006),vec2(0.),.0004),.8,edge);
 }
+float sunFarShade(vec3 p){return farShadeRaw(p)*cloudLit(p);}
 float sunshade(vec3 p){
  vec3 l=(toSun*vec4(p+vec3(0.,.03,0.),1.)).xyz*.5+.5;
  float fade=smoothstep(.42,.49,max(abs(l.x-.5),abs(l.y-.5)));
@@ -55,7 +83,7 @@ float sunshade(vec3 p){
  vec2 r=vec2(cos(a),sin(a));
  for(int i=0;i<4;i++){lit+=shTap(depthSun,l-vec3(0.,0.,.0002),r*(.6+.9*float(i))/2048.,.0003);r=vec2(-.7374*r.x-.6755*r.y,.6755*r.x-.7374*r.y);}
  lit*=.25;
- return fade>0.?mix(lit,sunFarShade(p),fade):lit;
+ return (fade>0.?mix(lit,farShadeRaw(p),fade):lit)*cloudLit(p);
 }
 `;
 
@@ -85,14 +113,21 @@ vec3 skyLight(vec3 n){
  ].map((b, i) => `${v3(sky.sh[i])}*(${b})`).join("+")});
 }
 vec3 hazeColor(float shine){return mix(${v3(sky.hazeAway.map((x) => x * 0.62))},${v3(sky.hazeSun.map((x) => x * 0.6))}*vec3(1.05,.98,.9),pow(max(shine,0.),5.)*.9+.1*max(shine,0.));}
+// the sky just over the horizon, all the way round: what distant land fades into when you stand high
+vec3 horizonColor(vec3 dir){
+ vec3 d=toSky(dir);vec2 a=normalize(d.zx+1e-5);
+ return vec3(.442,.497,.605)+a.x*vec3(.216,.178,.083)+a.y*vec3(.055,0.,-.059)+(a.x*a.x-a.y*a.y)*vec3(.035,.038,.041)-2.*a.x*a.y*vec3(.042,.042,.02);
+}
+float highUp(){return smoothstep(.9,.3,far);}
 vec3 haze(vec3 col){
  vec3 delta=wp-cameraPosition;
  float dist=length(delta);
  float shine=dot(delta/dist,sun);
  float low=exp(-max(0.,min(wp.y,cameraPosition.y)-water)*.12);
- float blend=1.-exp(-dist*(.0009+.0013*low)*far);
- col=mix(col,hazeColor(shine),blend);
- return mix(col,hazeColor(shine),smoothstep(620.,930.,dist));
+ float blend=1.-exp(-dist*(.0009+.0013*low)*far),up=highUp();
+ vec3 air=hazeColor(shine);if(up>0.)air=mix(air,horizonColor(delta/dist),up*smoothstep(0.,700.,dist));
+ col=mix(col,air,blend);
+ return mix(col,air,smoothstep(620.,930.,dist)*(1.-up));
 }
 // physically based surface: sun (GGX + Lambert) and sky
 vec3 surf(vec3 albedo,vec3 N,vec3 V,float rough,float ao,float sh){

@@ -1,7 +1,8 @@
 // The ground: one smooth height function shared by physics and shaders, drawn as nested grids around the camera,
 // with scanned materials (gravel, mud, leaf litter, dead grass, road gravel) blended by their height maps.
 import * as ye from "three";
-import { SHADOW, LIGHT } from "./light.js";
+import { SHADOW, LIGHT, GUST } from "./light.js";
+import { FAR, farUniforms } from "./far.js";
 
 const AE = 1.52, NX = 1000, NZ = 1120; // terrain grid, metres per cell
 const RN = 256, R1 = 12.16, R2 = 53.2, WARP = 0.95; // small relief: texels, tile sizes in metres, sideways shift in cells
@@ -119,6 +120,8 @@ float groundY(vec2 w){
 export const WET = `
 uniform sampler2D gRel;
 void soak(inout vec3 al,inout float rough,float edge,float spread){
+ // slop from the reservoir keeps the foot of the riprap dark
+ if(wp.y>15.&&wp.y<17.6&&wp.z<max(650.-.155*wp.x,949.-.976*wp.x)-6.){float k=1.-smoothstep(16.3,17.1,wp.y+spread*1.5);al*=mix(1.,.5,k);rough=mix(rough,.35,k);}
  float wet=1.-smoothstep(0.,.085,edge),damp=1.-smoothstep(.02,.3,edge+spread);
  if(wp.y>3.)return;
  al*=mix(vec3(1.),vec3(.62,.59,.55),damp)*mix(vec3(1.),vec3(.72,.7,.66),wet);
@@ -195,19 +198,25 @@ const arr = (a) => `float[7](${a.map((x) => x.toFixed(3)).join(",")})`;
 
 const TERRAIN_V = `
 varying vec3 vN;
+// beyond the surveyed map the painted country takes over, woods included
+float landY(vec2 w){
+ float h=groundY(w),o=outside(w);if(o<=0.)return h;
+ vec2 f=textureLod(farH,farUV(w),0.).rg;
+ return mix(h,f.r,smoothstep(30.,260.,o))+f.g*smoothstep(60.,300.,o);
+}
 void main(){
  float c=modelMatrix[0][0];vec2 g=position.xz,w=(modelMatrix*vec4(g.x,0.,g.y,1.)).xz;
  float d=max(abs(w.x-gEye.x),abs(w.y-gEye.y))/(c*HALF),m=smoothstep(.66,.93,d);
  w-=fract(g*.5)*2.*c*m;
- float h=groundY(w);wp=vec3(w.x,h,w.y);
+ float h=landY(w);wp=vec3(w.x,h,w.y);
  #ifndef DEPTH
  float e=c*(1.+m);
- vN=normalize(vec3(h-groundY(w+vec2(e,0.)),e,h-groundY(w+vec2(0.,e))));
+ vN=normalize(vec3(h-landY(w+vec2(e,0.)),e,h-landY(w+vec2(0.,e))));
  #endif
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
 }`;
 
-const TERRAIN_F = SHADOW + LIGHT + WET + `
+const TERRAIN_F = SHADOW + LIGHT + WET + GUST + FAR + `
 precision highp sampler2DArray;
 varying vec3 vN;
 uniform sampler2D gAir;uniform sampler2DArray gAlb,gNrh;
@@ -217,7 +226,7 @@ vec3 cA;vec3 cN;vec2 Vt;float cH,cW,cS;
 // one scanned layer; two shifted copies hide the tiling, the higher surface wins where they meet
 void layer(int i,vec3 p,vec2 dx,vec2 dy,float near){
  float wi=w[i];if(wi<.012)return;
- float s=1./SC[i],deep=DP[i],L=float(i);if(i==0&&stone>.5){s*=.4;deep*=2.5;} // river cobbles enlarged stand in for broken rock
+ float s=1./SC[i],deep=DP[i],L=float(i);if(i==0&&stone>.5){s*=.4;deep*=1.4;} // river cobbles enlarged stand in for broken rock
  float l=n2.a*9.+n1.a*2.5+L*.37,f=fract(l),ia=floor(l);
  vec2 u=p.xz*s,a=u+fract(sin(vec2(3.1,7.3)*(ia+L*5.))*17.3),b=u+fract(sin(vec2(3.1,7.3)*(ia+1.+L*5.))*17.3);
  dx*=s;dy*=s;
@@ -247,14 +256,21 @@ void main(){
  float steep=1.-G.y;
  zones(wp,steep);
  DAM
+ float off=outside(wp.xz);if(off>0.){float k=smoothstep(0.,20.,off);for(int i=0;i<7;i++)w[i]*=1.-k;w[4]+=k;}
  vec2 dx=dFdx(wp.xz),dy=dFdy(wp.xz);
  cA=vec3(0.);cN=vec3(0.);cH=cW=cS=0.;
- float near=1.-smoothstep(NEAR,dist);Vt=V.xz/max(dot(V,G),.2);
- for(int i=0;i<7;i++)layer(i,wp,dx,dy,near);
+ float near=(1.-smoothstep(NEAR,dist))*(1.-.9*stone);Vt=V.xz/max(dot(V,G),.2);
+ if(dist<460.)for(int i=0;i<7;i++)layer(i,wp,dx,dy,near);
+ else{cA=vec3(.2,.17,.125);cW=1.;cH=.5;cS=1.;} // only the aerial picture counts out here
  vec3 al=cA/cW;vec2 tn=cN.xy/cW;float ht=cH/cW,ms=cS/cW;
  // large-scale colour from the aerial photograph
  vec3 air=texture2D(gAir,(wp.xz/${AE}+.5)/vec2(${NX}.,${NZ}.)).rgb;
- float la=lum(air),far1=smoothstep(28.,150.,dist)*airK;
+ if(off>0.){vec3 f=texture(farC,farUV(wp.xz)).rgb;air=mix(air,f*f*1.25,smoothstep(0.,110.,off));}
+ // the photograph is washed out: deepen it, take the woods down to winter grey-brown
+ float la=lum(air),crown=smoothstep(.25,.75,cell.g)*step(off,0.);
+ {float deep=smoothstep(60.,300.,dist);air=mix(air,mix(vec3(la),air,1.12)*vec3(.98,.93,.86)*mix(.60,.92,smoothstep(.06,.34,la)),deep);
+ air=mix(air,la*vec3(.86,.79,.72),crown*deep*.7);}
+ float far1=smoothstep(28.,150.,dist)*airK;
  al*=mix(vec3(1.),clamp(air/.2,.6,1.45),.35*airK*(1.-.8*min(w[5],1.)));
  float mid=texture(gNrh,vec3(wp.xz/13.7,4.)).b+texture(gNrh,vec3(wp.zx/37.,3.)).b;
  al*=(.84+.3*n2.g+.12*(n1.a-.5))*mix(.76+.26*mid,.56+.47*mid,smoothstep(10.,60.,dist));
@@ -263,10 +279,27 @@ void main(){
  al*=mix(vec3(1.),vec3(.5,.49,.5),stone)*mix(vec3(1.),vec3(1.03,1.,.93),min(w[5],1.));
  air*=mix(1.,.45+.57*mid,far1);
  al=mix(al,air*(.72+.55*lum(al)/.17*.5)*vec3(.98,.96,.94),far1);
+ if(dam>0.){
+  // crest road of grey crushed limestone; the mown slope takes the colour of the grass that stands nearer by
+  al*=mix(vec3(1.),vec3(.84,.865,.93),dam*min(w[5],1.)*(1.-gw));al*=mix(vec3(1.),vec3(.88,.90,.97),dam*gw);
+  float t=dam*gw*smoothstep(22.,80.,dist);
+  vec3 sod=mix(vec3(.258,.203,.118),vec3(.184,.168,.085),smoothstep(.42,.64,n2.g*.6+n1.b*.4))*(.62+.9*n1.g*n2.a+.35*n3.b);
+  sod=mix(sod,vec3(.285,.228,.142),smoothstep(.45,.7,n2.r*.6+n1.a*.4)*.7);
+  al=mix(al,sod*(.62+.26*mid),t*.9);
+ }
+ // bare clay and drift line where the lake has dropped
+ if(wp.y<18.&&wp.y>14.&&dam*gw<.5&&wp.z<max(650.-.155*wp.x,949.-.976*wp.x)-8.){
+  float k=(1.-smoothstep(16.5,17.3,wp.y+(n1.b-.5)*1.4+(n2.g-.5)*1.2))*(1.-stone);
+  al=mix(al,mix(vec3(.215,.175,.125),vec3(.15,.125,.09),n3.b)*(.75+.5*n1.g),k*.85);gw*=1.-k;
+ }
+ // grass laid over by the gusts shows its pale side: bands that run down from the crest
+ {float gale=smoothstep(9.,18.,wp.y)*smoothstep(3.,20.,dist)*(1.-smoothstep(500.,900.,dist))*min(gw,1.)*(1.-slab);
+  if(gale>.01)al*=1.+gale*.55*(gustAt(wp.xz,time)-.42);}
  if(slab>0.){
   vec2 jt=abs(fract(fl/vec2(8.76,10.5)+.5)-.5)*vec2(8.76,10.5)*${AE};float seam=min(jt.x,jt.y);
   float tone=texture(gAlb,vec3(wp.xz/5.3,1.)).g*.5+texture(gAlb,vec3(wp.zx/1.9,1.)).g*.35+texture(gRel,fl*vec2(.05,.006)).g*.16+n2.b*.1;
-  vec3 con=vec3(.36,.325,.27)*(.45+1.6*tone)*(1.-.55*(1.-smoothstep(.02,.05+dist*.0012,seam)))*(1.-.35*smoothstep(33.,35.2,abs(fl.x)));
+  float runs=texture(gRel,fl*vec2(.011,.19)).g*.5+texture(gRel,fl*vec2(.19,.007)+.3).b*.5; // silt in lines across the chute, drips down it
+  vec3 con=mix(vec3(.30,.262,.210),vec3(.205,.165,.122),smoothstep(.38,.66,runs))*(.45+1.6*tone)*(1.-.55*(1.-smoothstep(.02,.05+dist*.0012,seam)))*(1.-.35*smoothstep(33.,35.2,abs(fl.x)));
   al=mix(al,con,slab);tn*=1.-slab;ms=mix(ms,1.,slab);ht=mix(ht,.8,slab);
  }
  float str=1.-.6*smoothstep(20.,90.,dist);
@@ -282,7 +315,7 @@ void main(){
 
 // Bardwell Dam: gravel crest road, dark rock on the lake side, mown grass on the other, concrete spillway
 const DAM = `
- float airK=1.,slab=0.;vec2 fl=vec2(0.);
+ float airK=1.,slab=0.,dam=0.;vec2 fl=vec2(0.);
  vec2 mp=wp.xz/${AE};
  if(mp.y<646.&&mp.y>180.){
   float east=427.716-.15536*mp.x,west=624.5-.976*mp.x,bend=max(0.,1.-abs(east-west)/15.);
@@ -299,7 +332,7 @@ const DAM = `
    float lane=smoothstep(.5,1.,abs(wd-.96));
    road=max(road,bench);
    w[5]+=cov*road*(.55+.45*lane);w[4]+=cov*(1.-road)*(1.-rock)+cov*road*(1.-lane)*.3*n1.g;w[1]+=cov*road*.25;
-   w[0]+=cov*rock;airK=1.-cov*.5;stone=max(stone,cov*rock);
+   w[0]+=cov*rock;airK=1.-cov*.5;stone=max(stone,cov*rock);dam=cov;
   }
  }
 `;
@@ -319,7 +352,8 @@ function strip(tex, srgb) { // stacked webp -> texture array
 }
 
 // Nested square grids, each twice as coarse as the one inside it, always centred on the viewer.
-const LEVELS = 8, CELL0 = 0.095;
+const LEVELS = 11, HIGH = 8, // levels from HIGH on reach to the horizon and are drawn from high places only
+  CELL0 = 0.095;
 const rings = [];
 let N = 144, parts;
 function gridParts() {
@@ -345,6 +379,7 @@ export function buildGround(scene, St, { rt, trail, trailSize, trailBox, shade, 
   const mobile = matchMedia("(pointer:coarse)").matches;
   N = mobile ? 96 : 144;
   Object.assign(St, groundUniforms);
+  Object.assign(St, farUniforms);
   const cell = new Uint8Array(NX * NZ * 4);
   for (let i = 0, k = 0, o = 0; i < NX * NZ; i++, k += 6, o += 4)
     (cell[o] = rt[k + 2]), (cell[o + 1] = Math.max(rt[k + 3], Math.min(255, shade[i] * 1.3))), (cell[o + 2] = rt[k + 4]), (cell[o + 3] = rt[k + 5]);
@@ -365,7 +400,7 @@ export function buildGround(scene, St, { rt, trail, trailSize, trailBox, shade, 
     gTrailBox: { value: new ye.Vector4(trailBox[0], trailBox[1], 1 / trailBox[2], 1 / trailBox[2]) },
     gAir: { value: air }, gAlb: { value: strip(tex.g_alb, true) }, gNrh: { value: strip(tex.g_nrh, false) },
   };
-  const vs = GROUND_Y + "varying vec3 wp;" + TERRAIN_V.replace("HALF", (N / 2).toFixed(1));
+  const vs = GROUND_Y + FAR + "varying vec3 wp;" + TERRAIN_V.replace("HALF", (N / 2).toFixed(1));
   const mat = new ye.ShaderMaterial({ uniforms: u, vertexShader: vs, fragmentShader: TERRAIN_F.replace("DAM", DAM).replace("NEAR", mobile ? "3.,6." : "7.,15.") });
   mat.userData.depth = new ye.ShaderMaterial({
     uniforms: u, defines: { DEPTH: 1 }, side: ye.DoubleSide, colorWrite: false, vertexShader: vs, fragmentShader: "void main(){gl_FragColor=vec4(1.);}",
@@ -385,11 +420,13 @@ export function buildGround(scene, St, { rt, trail, trailSize, trailBox, shade, 
 }
 
 // every frame: keep the grids centred; cheap when nothing moved
-export function updateGround(x, z) {
+export function updateGround(x, z, high = false) {
   groundUniforms.gEye.value.set(x, z);
   let fx = 0, fz = 0, y = NaN;
   for (let k = 0; k < LEVELS; k++) {
-    const r = rings[k], s = r.c * 2, cx = Math.floor(x / s) * s, cz = Math.floor(z / s) * s;
+    const r = rings[k];
+    if (k >= HIGH) { if (r.on !== high) for (const m of r.ms) m.visible = high; r.on = high; if (!high) { r.x = NaN; continue; } }
+    const s = r.c * 2, cx = Math.floor(x / s) * s, cz = Math.floor(z / s) * s;
     const v = k ? 1 + (fx - cx > r.c * 0.5 ? 1 : 0) + (fz - cz > r.c * 0.5 ? 2 : 0) : 0;
     fx = cx; fz = cz;
     if (r.x === cx && r.z === cz && r.v === v) continue;
