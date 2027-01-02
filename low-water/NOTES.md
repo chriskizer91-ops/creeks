@@ -20,6 +20,17 @@ A walkable 3D creek (Waxahachie Creek / Buffalo Creek Wetland, Texas) on New Yea
 - `src/wood.js` scanned logs, root wads, stumps and sticks; `W.log(p, q, name, top)` lays a log in the creek whose upper side passes through `top` (the turtle).
 - `tools/bark.mjs` and `tools/wood.mjs` make `bark_*`, `w_*` and `wood.bin` from Poly Haven downloads. In shots.mjs `specA..D`, `barkA/B`, `cedarN` show specimens.
 
+## Tests
+- `node tools/playtest.mjs page.html [controls,finds,map,atlas,water,walk,sight,leaks,phone,loading] [--lanes 2] [--out dir]` plays the built page through its own buttons, keys and touches. Parts are independent browsers of about a minute each (software rendering). Pictures of every find, map spot and phone panel land in `--out`. In the rules-only parts drawing is switched off (`T.blind()`), so a step costs a millisecond.
+- `node tools/pace.test.mjs` runs `src/pace.js` (adaptive resolution) against simulated 60, 90 and 120 Hz screens, 30 fps caps, hitches and pauses.
+- `window.__lw` (open with `#lw`): `info()` gives the whole state, `waterAt`, `stoneTop`, `onBridge` the things the eye may not enter.
+
+## Start-up, view and graphics loss
+- `av()` builds the world in stages; `stage(text, share)` writes the progress on the start button and lets the browser draw. `warm()` uploads textures and compiles every shader before the first frame.
+- `SIGHT` / `keepOut()` in game.js: lines of sight from each viewing spot to its subject, and the views on the map, where no tree is planted. Add a line there when a view gets blocked.
+- After `webglcontextlost` the page says so; on `webglcontextrestored` `Trees.rebake()` and `plants.rebake()` redraw the pictures baked at start-up. Anything new that is drawn once into a render target needs the same.
+- The creek bed of the soundscape is drops only on low water; its noise rises with the flow. The wind bed is never started.
+
 ## Look
 Ground truth is the winter photographs inside the atlas: bare grey-brown trees, tan grass, brown leaf litter, olive water, broken white cloud with blue gaps and a veiled sun that comes and goes (`passingClouds()`), as it was on the morning of January 1, 2027. Muted colours, no painted look. The dam crest is windy: you see it (`wind()` in plants, `buffet()`), you never hear it, because synthetic wind sounds like static (`mix.wind = 0`).
 

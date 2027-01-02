@@ -301,7 +301,8 @@ void main(){
  #endif
 }`;
 
-export function makeTrees({ St, scene, renderer, camera, tex, mobile }) {
+// keepOut(x, z, height) -> true where no tree may stand (a clear view of the finds)
+export function makeTrees({ St, scene, renderer, camera, tex, mobile, keepOut }) {
   const fade = FADE.map((f) => f.map((x) => x * (mobile ? 0.7 : 1)));
   const own = {
     eye: { value: new ye.Vector3() }, zoom: { value: 1 }, pxScale: { value: 0.001 }, flatCam: { value: new ye.Vector4(0, 0, 0, 0) }, bakeMode: { value: 0 },
@@ -364,7 +365,7 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile }) {
   }
 
   // ---- species ----
-  const sheet = bakeLeaves(renderer, mat, own, St);
+  let sheet = bakeLeaves(renderer, mat, own, St);
   own.leafA.value = sheet[0].texture; own.leafB.value = sheet[1].texture;
   const depthRib = mat(RIB_V, only(), {}, { CASTER: 1 }), depthTube = mat(TUBE_V, only(), {}, { CASTER: 1 }), depthCard = mat(CARD_V, CARD_F, {}, { CASTER: 1 });
   for (const m of [depthRib, depthTube, depthCard]) { m.colorWrite = false; m.userData.depth = m; }
@@ -386,7 +387,7 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile }) {
   // ---- impostors ----
   const NV = fams.length, dims = fams.map((f) => new ye.Vector3(f.S, -0.45 - f.S * 0.02, 0));
   const tile = mobile ? 128 : 192;
-  const atlas = bakeTrees();
+  let atlas = bakeTrees();
   own.impA.value = atlas[0].texture; own.impB.value = atlas[1].texture;
   const quad = (list) => {
     const g = new ye.InstancedBufferGeometry();
@@ -487,6 +488,7 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile }) {
     // the rarer form of a kind is listed last
     const r = pick(), f = set[set.length - 1].rare ? (r < set[set.length - 1].rare ? set[set.length - 1] : set[Math.floor(pick() * (set.length - 1))]) : set[Math.floor(r * set.length)];
     if (f.sp === "cedar") h = Math.min(h, 8 + 1.5 * pick());
+    if (keepOut?.(x, z, h)) return;
     store.push([x, y, z, h / f.top, yaw, f.v]);
   }
   function finish() {
@@ -562,7 +564,14 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile }) {
     o.tris += far.n * 2;
     return o;
   };
-  return { add, finish, update, lone, snag, stats, fams, atlas, sheet };
+  // after the graphics context was lost: the baked pictures have to be drawn again
+  function rebake() {
+    for (const t of [...sheet, ...atlas]) t.dispose();
+    sheet = bakeLeaves(renderer, mat, own, St); own.leafA.value = sheet[0].texture; own.leafB.value = sheet[1].texture;
+    atlas = bakeTrees(); own.impA.value = atlas[0].texture; own.impB.value = atlas[1].texture;
+    own.flatCam.value.w = 0;
+  }
+  return { add, finish, update, lone, snag, stats, fams, rebake };
 }
 
 // albedo and normal of a flat scene, as premultiplied colour with mip levels

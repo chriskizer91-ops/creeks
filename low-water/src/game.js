@@ -5,12 +5,13 @@ import { plantWoods } from "./woods.js";
 import { makeWood } from "./wood.js";
 import { SHADOW as Zn, LIGHT as xn, Camera, stdMat, sunDir, lightUniforms, passingClouds } from "./light.js";
 import { initHeights, groundY, buildGround, updateGround } from "./ground.js";
-import { buildStones, updateStones } from "./stones.js";
+import { buildStones, updateStones, stoneTop } from "./stones.js";
 import { initWater } from "./water.js";
 import { bridge, outlet, intake, spillway, blind, trailhead } from "./built.js";
 import { wildlifeInit, animal, wildGame } from "./wildlife.js";
 import { makePlants, isPlant } from "./plants.js";
 import { buildFind } from "./finds.js";
+import { Pace } from "./pace.js";
 import { Vector3 as N, Scene as Sr, PerspectiveCamera as Ft, Color as Ee, BoxGeometry as La, BufferGeometry as Ze, Float32BufferAttribute as Ie, Mesh as Ct, Group as xa, MeshLambertMaterial as Li, CylinderGeometry as fi, BufferAttribute as ft } from "three";
 
 var ym = {
@@ -5003,8 +5004,14 @@ var { river: Ll, trail: Vi, road: hv } = ym,
   Xe = (i, e) => Tt(i, e, Bn()),
   vn = (i) => i[_1(Bn() * i.length)],
   rt;
+function unpack(t) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(t);
+  let i = atob(t), e = new Uint8Array(i.length);
+  for (let n = 0; n < e.length; n++) e[n] = i.charCodeAt(n);
+  return e;
+}
 async function Sm() {
-  let i = Uint8Array.from(atob(document.getElementById("binary").textContent), (e) => e.charCodeAt(0));
+  let i = unpack(document.getElementById("binary").textContent.trim());
   rt = new Uint8Array(await new Response(new Blob([i]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
 }
 var On = (i, e) => (wt(Zt(e / ae), 0, 1119) * 1e3 + wt(Zt(i / ae), 0, 999)) * 6,
@@ -5197,7 +5204,7 @@ async function Cm() {
     await qi.ready,
     await Promise.all(
       Object.entries(i).map(async ([e, t]) => {
-        let n = Uint8Array.from(atob(t), (s) => s.charCodeAt(0));
+        let n = unpack(t);
         if (((T1[e] = n), !e.endsWith(".webp"))) return;
         let a = await createImageBitmap(new Blob([n], { type: "image/webp" }), {
             premultiplyAlpha: "none",
@@ -6230,8 +6237,8 @@ function i2() {
     Trees.snag([
       [l, o.clone().add(Ue(0, -0.03, 0)), 0.15, 0.03],
       [o.clone().lerp(l, 0.46), o.clone().add(Ue(1, -0.5, 1.28)), 0.07, 0.012],
-      [o.clone().lerp(l, 0.72), o.clone().add(Ue(-1.1, 0.75, -1.5)), 0.062, 0.01],
-      [o.clone().lerp(l, 0.25), o.clone().add(Ue(-0.5, 0.35, 0.3)), 0.03, 0.006],
+      [o.clone().lerp(l, 0.72), o.clone().lerp(l, 0.5).add(Ue(0, 1.2, 0)), 0.062, 0.01],
+      [o.clone().lerp(l, 0.25), o.clone().lerp(l, 0.1).add(Ue(-0.2, -0.42, -0.2)), 0.03, 0.006],
     ]),
   ),
     gu("kingfisher", o, 1.25, 0.63, !1),
@@ -6299,6 +6306,7 @@ function R1(i, e) {
       n.visible && n.userData.animate(i, je),
       (n.position.y = a + (r ? e : 0)));
   vu[0].b.position.copy(t);
+  vu[0].b.rotation.y = 1.26 + jr(t.x - Nt[0].spot.x, t.z - Nt[0].spot.z) - jr(n2.x - Nt[0].spot.x, n2.z - Nt[0].spot.z); // side on to the viewing spot
   vu[0].b.position.y = zt(t.y, Mt(t.x, t.z) + 0.006); // feet on the creek bed
   for (let n of a2) n.position.y = e;
   for (let n of xu)
@@ -6768,12 +6776,30 @@ var c2 = [
   [742.241, 676.871],
   [671.139, 741.315],
 ].map(([i, e]) => [i * ae, e * ae]);
-function f2(i) {
-  Trees = makeTrees({ St, scene: At, renderer: B1, camera: je, tex: qa, mobile: matchMedia("(pointer:coarse)").matches });
+// lines of sight that stay free of trees: [from, to, metres to each side, more per metre of tree height]
+var SIGHT = (() => {
+  let [x, z] = An(1068), g = [x + 4.33 * 0.543 + 4.94 * 0.84, z - 4.33 * 0.84 + 4.94 * 0.543], spot = (a, b, c, d) => [[a * ae, b * ae], [c * ae, d * ae], 1.3, 0.45];
+  return [
+    [An(922), An(928.6, 1.5), 1, 0], [An(1087), g, 1.2, 0.2], [An(1188, -1.76), An(1192.1, -3.84), 1.2, 0.2], [An(1405, 0.69), An(1408, 3.67), 1.2, 0.2],
+    [An(54), [251 * ae, 448 * ae], 1.2, 0.2], spot(626, 635, 628, 640), spot(716, 691, 712, 690), spot(645, 808, 644, 802), spot(231, 396, 197, 386),
+  ];
+})();
+function keepOut(x, z, h) {
+  return SIGHT.some(([a, b, w, k]) => {
+    let u = b[0] - a[0], v = b[1] - a[1], t = wt(((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v));
+    return ln(x - a[0] - t * u, z - a[1] - t * v) < w + k * h;
+  });
+}
+async function f2(i) {
+  await stage("Growing the trees\u2026", 0.3);
+  Trees = makeTrees({ keepOut, St, scene: At, renderer: B1, camera: je, tex: qa, mobile: matchMedia("(pointer:coarse)").matches });
   At.userData.trees = Trees;
+  await stage("Scattering dead wood\u2026", 0.42);
   Wood = makeWood({ St, scene: At, tex: qa, bytes: T1["wood.bin"], decoder: qi, ground: Mt });
+  await stage("Sowing the grass\u2026", 0.46);
   plants = makePlants({ St, scene: At, renderer: B1, rt, height: Mt, shade: Au, mobile: matchMedia("(pointer:coarse)").matches });
   (je.layers.enable(1), je.layers.enable(2));
+  await stage("Planting the woods\u2026", 0.56);
   let e = ["pecan_a", "sycamore_a", "redoak_a", "elm_a", "cedar_a", "willow_a"];
   for (let t of i) {
     let n = t.k;
@@ -6841,6 +6867,7 @@ function f2(i) {
             : vn(["aster_a", "seaoats_b", "bunchgrass_a", "bunchgrass_a", "sedge_a"]);
       (o > 18 && Bn() < 0.45) || Ya(c, a, r, Xe(0.55, 1.23), Xe(0, jt), 0.062);
     }
+  await stage("Laying the gravel\u2026", 0.63);
   buildStones(At, St, { along: An, rt, bin: T1["stones.bin"] });
   _m = 2865671870; // as above
   s2(Ya);
@@ -6921,7 +6948,7 @@ function w2() {
   _m = 2200999145; // keeps the plant positions of the released game
 }
 function M2() {
-  f2(_2);
+  return f2(_2);
 }
 var m2 = -999,
   g2 = -999,
@@ -7539,8 +7566,9 @@ function N1(i) {
 function R2() {
   (Wr(), (Lt("pauseReplay").onclick = Cu));
 }
+var printFonts = () => Promise.all(["100px f", "italic 49px f", "24px d", "bold 24px d"].map((i) => document.fonts.load(i))).catch(() => {});
 async function I2(i, e, t) {
-  await document.fonts.ready;
+  await printFonts();
   let n = document.createElement("canvas");
   ((n.width = 1440), (n.height = 2340));
   let a = n.getContext("2d"),
@@ -7676,7 +7704,7 @@ function Zl() {
   return Nt[zn].pos.clone().add(Ue(0, Nt[zn].dy * Ht.y, 0));
 }
 function z1() {
-  let i = (Xr ? 0.77 : 1) * resStep,
+  let i = (Xr ? 0.77 : 1) * pace.res,
     t = zt(devicePixelRatio, 1.8, Math.sqrt((Pu ? 992e3 : 176e4) / (innerWidth * innerHeight))) * i;
   ((Zi = Math.max(2, Zt(innerWidth * t))),
     (Qi = Math.max(2, Zt(innerHeight * t))),
@@ -7711,22 +7739,40 @@ function O2() {
     (ea += je.aspect < 0.83 ? -0.019 : -0.069),
     vi());
 }
+// height of the water here, or -99: the lake behind the dam, the creek, Heron Lake, the spillway pool
+function waterAt(i, e) {
+  let n = -99, p = (i / ae - 122) * 0.7 + (e / ae - 543) * 0.714;
+  e < 520 - 0.15 * (i - 735) && (n = 15.92);
+  rt[On(i, e) + 2] < 195 && (n = Rt(n, Ht.y));
+  Qn?.visible && Um(i, e) && (n = Rt(n, co));
+  p > 40 && p < 108 && mt((i / ae - 122) * 0.714 - (e / ae - 543) * 0.7) < 36 && (n = Rt(n, 2.53));
+  return n;
+}
+// in the frame of the bridge: metres along it and across it
+var onBridge = (i, e) => [(i - k1.position.x) * 0.543 - (e - k1.position.z) * 0.84, (i - k1.position.x) * 0.84 + (e - k1.position.z) * 0.543];
 function j1(i, e) {
-  let t = On(i, e),
-    n = Mt(i, e);
-  (e < 520 - 0.15 * (i - 735) && n < 15.92 && (n = 15.92),
-    rt[t + 2] < 180 && (n = Rt(n, Ht.y)),
-    Qn?.visible && Um(i, e) && n < co && (n = co));
-  let a = i - k1.position.x,
-    r = e - k1.position.z;
-  return (
-    (i / ae - 122) * 0.7 + (e / ae - 543) * 0.714 > 40 &&
-      (i / ae - 122) * 0.7 + (e / ae - 543) * 0.714 < 108 &&
-      mt((i / ae - 122) * 0.714 - (e / ae - 543) * 0.7) < 36 &&
-      (n = Rt(n, 2.53)),
-    mt(a * 0.84 + r * 0.542) < 4.2 && mt(a * 0.542 - r * 0.84) < 26 && ut.y > 3.78 && (n = Rt(n, 4.57)),
-    n
-  );
+  let n = Rt(Mt(i, e), waterAt(i, e));
+  if (ut.y <= 3.78 || ln(i - k1.position.x, e - k1.position.z) > 30) return n;
+  let [a, r] = onBridge(i, e);
+  return mt(r) < 5.2 && mt(a) < 28 ? Rt(n, 4.57) : n;
+}
+// keeps the eye out of the bridge piers, its deck and beams, and out of stones
+function clearOf() {
+  if (ut.y < 3.78 && ln(ut.x - k1.position.x, ut.z - k1.position.z) < 30) {
+    let [a, r] = onBridge(ut.x, ut.z);
+    if (mt(r) < 5) {
+      for (let p of [-14, -5, 5, 14]) for (let q of [-2.9, 2.9]) {
+        let u = a - p, v = r - q, d = ln(u, v);
+        if (d < 0.72) {
+          let k = (0.72 - d) / Rt(d, 0.01);
+          (($t += (u * 0.543 + v * 0.84) * k), (en += (v * 0.543 - u * 0.84) * k), (ut.x = $t), (ut.z = en));
+        }
+      }
+      // stoop under the beams, and lower under the pier caps
+      mt(a) < 20.2 && mt(r) < 4.2 && (ut.y = zt(ut.y, 3.4 - 0.62 * (1 - Ln(0.6, 1.5, zt(mt(mt(a) - 5), mt(mt(a) - 14))))));
+    }
+  }
+  ut.y < Mt(ut.x, ut.z) + 1.3 && (ut.y = Rt(ut.y, stoneTop(ut.x, ut.z) + 0.22));
 }
 function $l(i, e = !1) {
   (uo(), Ia && Kr(!1), $n(!1), (zn = i));
@@ -7741,7 +7787,7 @@ function $l(i, e = !1) {
     R1(Za, Ht.y),
     Ql(Zl()),
     je.rotation.set(ea, kn, 0, "YXZ"),
-    (i === 2 || i === 3) && vi(3));
+    (i === 2 || i === 3 || (i === 0 && ut.distanceTo(Zl()) > 11)) && vi(3));
 }
 function $n(i) {
   if ((i && (uo(), Ia && Kr(!1)), !i)) {
@@ -7813,7 +7859,8 @@ function Z6(i) {
     (fo || (er = Tt(er, Ia ? 0.61 : Pa ? 64 : 1.48, 1 - w1(-i * 2.25))),
       (ut.x = $t),
       (ut.z = en),
-      (ut.y = Rt(a + 0.48, Tt(ut.y, a + er + 0.014 * Je(Za * 1.51), 1 - w1(-i * 9)))));
+      (ut.y = Rt(a + 0.48, Tt(ut.y, a + er + 0.014 * Je(Za * 1.51), 1 - w1(-i * 9)))),
+      clearOf());
   }
 }
 function Q6() {
@@ -7864,30 +7911,21 @@ function buffet() {
     "YXZ",
   );
 }
-// Keeps the frame rate up: lowers the drawing resolution when frames run long, and raises it again when there is room
-var resStep = 1, pace = 16, slowFor = 0, fastFor = 0, lastTick = 0, ceiling = 1;
-function keepPace(t) {
-  let d = t - lastTick;
-  lastTick = t;
-  if (window.__lw?.hold || !(d > 0) || d > 400 || ku < 30) return;
-  pace += (d - pace) * 0.06;
-  (pace > 24 ? (slowFor++, (fastFor = 0)) : pace < 17.5 ? (fastFor++, (slowFor = 0)) : (slowFor = fastFor = 0));
-  if (slowFor > 45 && resStep > 0.5) ((ceiling = resStep), (resStep *= 0.86), (slowFor = 0), z1());
-  else if (fastFor > 600 && resStep < 1 && resStep / 0.86 < ceiling) ((resStep = Math.min(1, resStep / 0.86)), (fastFor = 0), z1());
-}
+var pace = new Pace();
 function nextFrame() {
   window.__lw?.hold || requestAnimationFrame(L1);
 }
 function L1(i) {
   let e = wt((i - O1) / 1e3, 0.001, 0.12);
-  if (((O1 = i), document.hidden || !_e("atlas").hidden)) {
+  if (((O1 = i), document.hidden || !_e("atlas").hidden || !_e("lost").hidden)) {
     nextFrame();
     return;
   }
-  if (Ua && (_e("photo").open || (!_e("drawer").hidden && !_e("waterInfo")))) {
+  if (!tr && Ua && (_e("photo").open || (!_e("drawer").hidden && !_e("waterInfo")))) {
     nextFrame();
     return;
   }
+  window.__lw?.hold || ku < 30 || (pace.tick(i) && z1()); // before drawing: a new size leaves the canvas empty
   ((Za += e),
     (St.time.value = Za),
     passingClouds(St, Za),
@@ -7902,7 +7940,7 @@ function L1(i) {
     plants.update(ut.x, ut.y, ut.z),
     R1(Za, Ht.y),
     F2(Za, Ht.y, je),
-    Fm(B1, Zi, Qi, Ht.y, tr || ku % 2 === 0 || (resStep > 0.95 && Ua && !!(ha || $a || Cn.size || Yi))),
+    Fm(B1, Zi, Qi, Ht.y, tr || ku % 2 === 0 || (pace.res > 0.95 && Ua && !!(ha || $a || Cn.size || Yi))),
     ku++,
     (tr = !1),
     Ua && Q6(),
@@ -7911,8 +7949,9 @@ function L1(i) {
       (_e("start").disabled = !1),
       (_e("openAtlas").disabled = !1),
       (_e("start").innerHTML = "Start walking " + Rn("arrow")),
+      document.body.classList.add("ready"),
+      performance.mark("low:ready"),
       (window.gameReady = !0)),
-    keepPace(i),
     nextFrame());
 }
 function G1() {
@@ -8108,6 +8147,7 @@ function tv() {
     (_e("book").onclick = () => Xl("book")),
     (_e("menu").onclick = () => Xl("menu")),
     (_e("stageBtn").onclick = () => Xl("water")),
+    (_e("reload").onclick = () => location.reload()),
     (_e("close").onclick = Qa),
     (_e("drawer").onclick = (t) => {
       t.target === _e("drawer") && Qa();
@@ -8302,7 +8342,9 @@ function V2(i, e, t = !1, n = !1) {
       (r.close(), t ? (Qa(), $l(i)) : s ? Xl("book") : i >= 0 && $n(!0));
     }));
   let o = r.querySelector("img");
-  ((o.onload = () => {
+  ((o.onload = async () => {
+    await printFonts();
+    if (!o.isConnected) return;
     let c = document.createElement("canvas");
     c.width = 1200;
     let l = Zt((o.naturalHeight * 1120) / o.naturalWidth);
@@ -8326,6 +8368,49 @@ function V2(i, e, t = !1, n = !1) {
   }),
     r.showModal());
 }
+// says on the title page what is being made, and lets the browser draw it
+function stage(t, share) {
+  performance.mark("low:" + t + share);
+  _e("start").textContent = t;
+  _e("start").style.setProperty("--done", share * 100 + "%");
+  return new Promise((i) => {
+    let e = setTimeout(i, 90); // a hidden tab has no frames
+    requestAnimationFrame(() => setTimeout(() => (clearTimeout(e), i())));
+  });
+}
+// Sends textures and shaders to the graphics card before the first frame. Shaders are compiled side by side where the
+// browser can, and kinds that stand out of sight now will not stop the walk later.
+async function warm() {
+  await stage("Developing the picture\u2026", 0.78);
+  let t = performance.now();
+  for (let i of Object.values(qa)) if (i.version && i.image?.width) (B1.initTexture(i), performance.now() - t > 120 && (await stage("Developing the picture\u2026", 0.82), (t = performance.now())));
+  await stage("Letting the light in\u2026", 0.86);
+  lens ||= new Camera(St, matchMedia("(pointer:coarse)").matches);
+  B1.setRenderTarget(lens.main);
+  let side = B1.extensions.has("KHR_parallel_shader_compile"), make = (i) => (side ? B1.compileAsync(At, i) : B1.compile(At, i)), all = [make(je)], old = [];
+  At.traverse((i) => {
+    i.isMesh && !(i.material.userData.skip || i.renderOrder < 0 || i.material.transparent) && (old.push([i, i.material]), (i.material = i.material.userData.depth || E6));
+  });
+  all.push(make(so));
+  for (let [i, e] of old) i.material = e;
+  B1.setRenderTarget(null);
+  await Promise.race([Promise.all(all), new Promise((i) => setTimeout(i, 20000))]).catch(() => {});
+  // without that, take them in turns and keep the page alive in between
+  let list = B1.info.programs, n = list.length;
+  for (let i = 0; i < n; i++) (list[i].getUniforms(), performance.now() - t > 120 && (await stage("Letting the light in\u2026", 0.86 + (0.12 * i) / n), (t = performance.now())));
+  await stage("Letting the light in\u2026", 0.98);
+}
+// The browser took the graphics card away (another app, a sleeping phone). It usually gives it back.
+var gone = 0;
+function lost(i) {
+  (i.preventDefault(), _e("lost").hidden = !1, (_e("reload").hidden = !0), clearTimeout(gone));
+  gone = setTimeout(() => (_e("reload").hidden = !1), 6000);
+}
+function found() {
+  clearTimeout(gone);
+  (Trees?.rebake(), plants?.rebake(), lake3?.stale(), Em.set(0, -100, -100), farAt.set(0, -1e3, 0), (m2 = -999), (tr = !0));
+  _e("lost").hidden = !0;
+}
 async function av() {
   ((B1 = new ye.WebGLRenderer({
     canvas: _e("game"),
@@ -8335,21 +8420,28 @@ async function av() {
     powerPreference: "high-performance",
   })),
     B1.setSize(innerWidth, innerHeight, !1),
+    B1.domElement.addEventListener("webglcontextlost", lost),
+    B1.domElement.addEventListener("webglcontextrestored", found),
+    await stage("Reading the land\u2026", 0.03),
     await Sm(),
     await Cm(),
+    await stage("Reading the land\u2026", 0.12),
     km(),
     initHeights(rt),
     Pm(),
     C1(),
     w2(),
+    await stage("Filling the creek\u2026", 0.22),
     Dm(),
-    M2(),
+    await M2(),
+    await stage("Waking the wildlife\u2026", 0.72),
     i2(),
     qm(),
     (F2 = wildGame({ along: An, ground: Mt, cell: ae, lake: () => Qn.visible })),
     z1(),
     R2(),
     tv(),
+    await warm(),
     window.addEventListener("resize", z1),
     (O1 = performance.now()),
     requestAnimationFrame(L1));
@@ -8378,6 +8470,9 @@ if (location.hash.startsWith("#lw"))
       (this.look(p.x, p.z, h, 0, 0), Ql(q));
     },
     stage(m) { ((Ke.playing = !1), (Ke.y = m), (Ke.stage = 15.52 + m / 0.3048), (Ke.flow = 300 * Math.max(0, m)), (Ke.speed = Math.sqrt(Ke.flow / 820))); },
+    info: () => ({ on: Ua, x: ut.x, y: ut.y, z: ut.z, yaw: kn, pitch: ea, fov: je.fov, kneel: Ia, fly: Pa, drift: !!$a, zoom: Ji, next: zn, focus: Ki, logged: Object.keys(yn), water: Ht.y, stage: Ht.stage, index: Ht.index, playing: Ht.playing, lake: Qn.visible, sound: ho, wind: zl?.mix.wind, skips: Xi, w: Zi, h: Qi, res: pace.res }),
+    waterAt, stoneTop, onBridge, face(a) { kn = a; },
+    animals: () => vu.map((v) => v.b), built: () => xu, journal: () => yn, nature: () => zl, lakeLevel: co,
     frames: () => ku, ring: (x, z, t) => lake3.ring(x, z, t),
     zoom(f) { ((je.fov = f), je.updateProjectionMatrix()); },
     // look at a find from distance d, height h over it, angle a about its own front
