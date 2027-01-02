@@ -5,10 +5,11 @@ const TAU = Math.PI * 2, { sin, cos, PI, floor } = Math, UP = V(0, 1, 0);
 const BROWN = [[0.5, 0.39, 0.27], [0.43, 0.33, 0.23], [0.57, 0.47, 0.34], [0.33, 0.25, 0.18], [0.55, 0.49, 0.39], [0.47, 0.34, 0.22], [0.4, 0.3, 0.21]];
 
 // curled leaves as they lie, thick under the plants and thinner outward
-function carpet(m, g, n, rad, z0 = 0) {
+// light: leaves on a slope that faces away from the sun are made paler, as a camera would expose them
+function carpet(m, g, n, rad, z0 = 0, light = 1) {
   for (let i = 0; i < n; i++) {
     const p = disc(rad), a = R(0, TAU), L = R(0.05, 0.125) * (R() < 0.2 ? 1.25 : 1); p.z += z0; p.y = g(p) + R(0.004, 0.028);
-    m.leaf(p, V(cos(a), R(-0.05, 0.16), sin(a)), V(R(-0.4, 0.4), 1, R(-0.4, 0.4)), L, L * R(0.4, 0.62), pick([0, 2, 3, 8, 11, 12, 14]), tint(pick(BROWN), 0.18),
+    m.leaf(p, V(cos(a), R(-0.05, 0.16), sin(a)), V(R(-0.4, 0.4), 1, R(-0.4, 0.4)), L, L * R(0.4, 0.62), pick([0, 2, 3, 8, 11, 12, 14]), tint(pick(BROWN).map((x) => Math.min(0.85, x * light)), 0.18),
       { curl: R(-0.5, 1.1), hook: R() < 0.3 ? R(0, 2.5) : 0, fold: R(-0.3, 1), twist: R(-0.7, 0.7), wave: R(0, 0.5), ny: 4, nx: 3, ao: R(0.5, 1), sway: 0, thin: 0.35 });
   }
   for (let i = 0; i < n / 14; i++) {
@@ -58,7 +59,7 @@ function burhead(m, g) {
 }
 
 function sedge(m, g) {
-  carpet(m, g, 1700, 1.9, 0.2);
+  carpet(m, g, 1700, 1.9, 0.2, 1.3);
   for (const [x, z, n, s] of [[0, 0, 74, 1], [0.62, 0.52, 46, 0.85], [-0.78, 0.38, 42, 0.8], [0.2, 1.15, 34, 0.75]]) {
     const o = V(x, 0, z); o.y = g(o) - 0.01;
     for (let i = 0; i < n; i++) {

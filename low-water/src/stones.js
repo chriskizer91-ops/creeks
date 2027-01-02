@@ -292,7 +292,7 @@ export function updateStones(x, z, yaw, high) {
       if (d > 14 && ex * dx + ez * dz < d * 0.15) continue;
       const q = d / size; // distance in stone sizes
       if (q > 330 || d > R_FAR) continue;
-      const b = batches[list.k[s]][q < 13 ? 0 : q < 38 ? 1 : 2];
+      const b = batches[list.k[s]][q < 9 ? 0 : q < 26 ? 1 : 2];
       if (b.count >= b.instanceMatrix.count) continue;
       const n = b.count++, M = b.instanceMatrix.array, C = b.instanceColor.array;
       for (let a = 0, o = n * 16, w = s * 16; a < 16; a++) M[o + a] = list.m[w + a];

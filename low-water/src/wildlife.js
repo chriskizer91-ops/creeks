@@ -61,7 +61,7 @@ void main(){
 // kind: 0 loose tuft, .15 feather or fur, .4 skin, .6 horn, 1 eye
 const FRAG = SHADOW + LIGHT + `
 varying vec3 wn,vRel;varying vec2 vUv2;varying vec4 vTint;varying float kind;
-uniform sampler2D map;uniform vec2 texel;uniform float bump,wet,lid,legs,lift;
+uniform sampler2D map;uniform vec2 texel;uniform float bump,wet,lid,legs,lift,shell;
 float hgt(vec2 u){return lum(texture2D(map,u).rgb)-lum(texture2D(map,u,3.).rgb);}
 void main(){
  vec4 t=texture2D(map,vUv2),loose=texture2D(map,vUv2,-1.7);
@@ -73,6 +73,8 @@ void main(){
  vec3 alb=lin(t.rgb)*vTint.rgb;
  float foot=max(length(dFdx(vUv2)/texel),length(dFdy(vUv2)/texel)); // texels per pixel
  float ao=vTint.a,eye=smoothstep(.8,.95,kind),skin=smoothstep(.22,.38,kind)*(1.-eye),tuft=1.-smoothstep(.04,.1,kind);
+ // a carapace is olive brown; the scan's sky glare on its top does not belong in the skin colour
+ alb=mix(alb,min(alb,vec3(.13,.112,.075)*(.55+1.1*lum(alb)/.2)),shell*smoothstep(.1,.3,lum(alb)));
  // wading legs: dusty olive grey, paler at the joints, not the black of the photograph's shadow
  float leg=skin*(1.-smoothstep(.40,.50,wp.y-water))*legs;
  alb=mix(alb,mix(vec3(.115,.112,.085),vec3(.30,.27,.20),smoothstep(.02,.16,lum(alb))),leg*.85);
@@ -114,7 +116,7 @@ const plain = () => { if (!white) { white = new ye.DataTexture(new Uint8Array([2
 function material(name, bones, o = {}) {
   const map = tex["a_" + name] || plain(), im = map.image, N = bones.length;
   map.wrapS = map.wrapT = ye.ClampToEdgeWrapping; map.anisotropy = 8;
-  const uniforms = { ...St, bones: { value: bones }, map: { value: map }, size: { value: head[name].size }, texel: { value: new ye.Vector2(1 / im.width, 1 / im.height) }, bump: { value: o.bump ?? 0.004 }, wet: { value: o.wet ?? 1 }, legs: { value: o.legs ?? 0 }, lift: { value: o.lift ?? 0 }, lid: { value: 0 } };
+  const uniforms = { ...St, bones: { value: bones }, map: { value: map }, size: { value: head[name].size }, texel: { value: new ye.Vector2(1 / im.width, 1 / im.height) }, bump: { value: o.bump ?? 0.004 }, wet: { value: o.wet ?? 1 }, legs: { value: o.legs ?? 0 }, lift: { value: o.lift ?? 0 }, shell: { value: o.shell ?? 0 }, lid: { value: 0 } };
   const m = new ye.ShaderMaterial({ uniforms, side: ye.DoubleSide, alphaToCoverage: !0, vertexShader: VERT(N), fragmentShader: FRAG });
   m.userData.depth = new ye.ShaderMaterial({ uniforms, side: ye.DoubleSide, colorWrite: !1, vertexShader: VERT(N), fragmentShader: "varying vec2 vUv2;uniform sampler2D map;void main(){if(texture2D(map,vUv2).a<.4)discard;gl_FragColor=vec4(1.);}" });
   return m;
@@ -191,7 +193,7 @@ export function animal(name) {
   return g;
 }
 const FAR2 = (26 * 65) ** 2; // 26 m at the normal lens
-const OPT = { heron: { bump: 0.004, legs: 1, lift: 1 }, kingfisher: { bump: 0.0015, wet: 0, lift: 0.5 }, turtle: { bump: 0.0022, lift: 0.9 }, deer: { bump: 0, wet: 0 }, vulture: { bump: 0, wet: 0 } };
+const OPT = { heron: { bump: 0.004, legs: 1, lift: 1 }, kingfisher: { bump: 0.0015, wet: 0, lift: 0.5 }, turtle: { bump: 0.0022, lift: 0.9, shell: 1 }, deer: { bump: 0, wet: 0 }, vulture: { bump: 0, wet: 0 } };
 
 // ---- fish: shoals in the pools, seen from above through brown-green water
 const FISH_V = `

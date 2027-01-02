@@ -491,7 +491,7 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile }) {
         const cv = new ye.CatmullRomCurve3(k.pts.map((p) => new ye.Vector3(...p).add(at))), n = (k.pts.length - 1) * 5 + 1, pts = [], rad = [];
         for (let i = 0; i < n; i++) { const f = (i / (n - 1)) * (k.r.length - 1), j = Math.min(k.r.length - 2, Math.floor(f)), u = f - j; pts.push(cv.getPoint(i / (n - 1))); rad.push((k.r[j] + (k.r[j + 1] - k.r[j]) * u) * (1 + 0.1 * Math.sin(i * 2.1))); }
         path(pts, rad); first ||= pts[0];
-        for (let i = 0; i < (k.side || 0); i++) { const t = (k.from || 0.2) + (1 - (k.from || 0.2)) * ((i + R() * 0.7) / k.side), j = Math.min(n - 1, Math.floor(t * (n - 1))), a = i * 2.4 + R(); shoot(pts[j], new ye.Vector3(Math.cos(a), 0.15 + R() * 0.7, Math.sin(a)), k.len * (0.5 + 0.8 * R()) * (1.15 - 0.6 * t), Math.min(rad[j] * 0.6, 0.003 + k.len * 0.006), k.len > 0.5 ? 2 : k.deep ?? 1); }
+        for (let i = 0; i < (k.side || 0); i++) { const t = (k.from || 0.2) + (1 - (k.from || 0.2)) * ((i + R() * 0.7) / k.side), j = Math.min(n - 1, Math.floor(t * (n - 1))), a = i * 2.4 + R(); shoot(pts[j], new ye.Vector3(Math.cos(a), 0.15 + R() * 0.7, Math.sin(a)), k.len * (0.5 + 0.8 * R()) * (1.15 - 0.6 * t), Math.min(rad[j] * 0.6, 0.0021 + k.len * 0.004), k.len > 0.5 ? 2 : k.deep ?? 1); }
       } else {
         const [p, q, r0, r1] = k, pts = stick(p, q, r0, r1, 9, 0.02);
         first ||= p;
