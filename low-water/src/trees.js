@@ -6,17 +6,17 @@ import { ROSETTES } from "./lichen.js";
 import { SPECIES, grow, meshes, rng, Ribbons, Tubes } from "./grow.js";
 
 // ranges in metres for a 14 m tree: start and end of each cross-fade
-const FADE = [[11, 13.5], [34, 41], [80, 98]];
+const FADE = [[7.5, 9.5], [21, 26], [54, 66]];
 const AZ = 8; // baked directions per tree
 
 // tint: bark multiplier; twigA/twigB: twig colours (sRGB); bark: texture set; dim: metres covered by the scan
 const SETS = [
-  { kind: "pecan", sp: "pecan", seed: 11, bark: "plate", tint: [0.78, 0.79, 0.81], a: 0x8a7c6e, b: 0x6d6157, vines: 3 },
-  { kind: "pecan", sp: "pecan", seed: 29, bark: "ridge", tint: [0.84, 0.86, 0.89], a: 0x857a6e, b: 0x6a6058 },
-  { kind: "elm", sp: "elm", seed: 5, bark: "ridge", tint: [0.8, 0.81, 0.83], a: 0x7d6c60, b: 0x5d4f48, mistletoe: 2 },
-  { kind: "elm", sp: "hackberry", seed: 17, bark: "smooth", tint: [1.1, 1.1, 1.1], a: 0x8d8377, b: 0x6f665c, vines: 4, mistletoe: 3 },
-  { kind: "redoak", sp: "oak", seed: 3, bark: "ridge", tint: [0.86, 0.87, 0.9], a: 0x8b8074, b: 0x6c6259 },
-  { kind: "redoak", sp: "oak", seed: 41, bark: "ridge", tint: [0.8, 0.81, 0.84], a: 0x84786c, b: 0x675c54, leaves: 0.55, rare: 0.35 },
+  { kind: "pecan", sp: "pecan", seed: 11, bark: "plate", tint: [0.5, 0.49, 0.48], a: 0x74685c, b: 0x574d45, vines: 4, wraps: 3 },
+  { kind: "pecan", sp: "pecan", seed: 29, bark: "ridge", tint: [0.56, 0.56, 0.56], a: 0x746a5f, b: 0x584f48 },
+  { kind: "elm", sp: "elm", seed: 5, bark: "ridge", tint: [0.48, 0.47, 0.465], a: 0x6c5e54, b: 0x4c413b, mistletoe: 1, wraps: 2 },
+  { kind: "elm", sp: "hackberry", seed: 17, bark: "smooth", tint: [0.74, 0.74, 0.725], a: 0x7b7166, b: 0x5d544b, vines: 5, mistletoe: 2, wraps: 2 },
+  { kind: "redoak", sp: "oak", seed: 3, bark: "ridge", tint: [0.47, 0.46, 0.455], a: 0x71665b, b: 0x50463f },
+  { kind: "redoak", sp: "oak", seed: 41, bark: "ridge", tint: [0.45, 0.44, 0.435], a: 0x6c6157, b: 0x4c433c, leaves: 0.34, rare: 0.35 },
   { kind: "sycamore", sp: "sycamore", seed: 8, bark: "plate", tint: [0.88, 0.86, 0.82], a: 0x9a8f80, b: 0x7c7266, syc: 1 },
   { kind: "willow", sp: "willow", seed: 13, bark: "ridge", tint: [0.7, 0.7, 0.71], a: 0x8f7a58, b: 0x6b5a45 },
   { kind: "willow", sp: "clump", seed: 21, bark: "ridge", tint: [0.68, 0.68, 0.69], a: 0x8a775c, b: 0x66574a, rare: 0.5 },
@@ -26,6 +26,12 @@ const SETS = [
   { kind: "dogwood", sp: "dogwood", seed: 4, bark: "smooth", tint: [1.05, 1, 0.97], a: 0x957f70, b: 0x6e5448 },
   { kind: "dogwood", sp: "dogwood", seed: 61, bark: "smooth", tint: [1, 1, 1], a: 0x8d8172, b: 0x6b6055 },
   { kind: "brush", sp: "brush", seed: 6, bark: "smooth", tint: [1, 1, 1], a: 0x9a8b79, b: 0x6f6154 },
+  // near: how much sooner than a big tree it is drawn with fewer twigs; reach: metres beyond which it is left out
+  { kind: "bramble", sp: "bramble", seed: 15, bark: "smooth", tint: [0.8, 0.77, 0.73], a: 0x706459, b: 0x463c35, near: 4.6, reach: 95, sprigs: { cells: [1, 1, 3], step: 0.7, size: 0.05, top: 0.8 } },
+  { kind: "greenbrier", sp: "greenbrier", seed: 27, bark: "smooth", tint: [0.8, 0.77, 0.73], a: 0x6c6152, b: 0x473e34, near: 4.6, reach: 95, sprigs: { canes: 1, cells: [2, 2, 3, 1], step: 0.34, size: 0.058, top: 1 } },
+  { kind: "coralberry", sp: "coralberry", seed: 19, bark: "smooth", tint: [0.8, 0.74, 0.7], a: 0x6f5a4e, b: 0x4d3b33, near: 6.5, reach: 42, sprigs: { cells: [0, 1, 1], step: 0.055, size: 0.06, top: 1 } },
+  { kind: "deadfall", sp: "deadfall", seed: 23, bark: "smooth", tint: [1.15, 1.13, 1.08], a: 0xa09789, b: 0x554c43, near: 2.6, reach: 40 },
+  { kind: "lichen", sp: "lichen", seed: 44, bark: "smooth", tint: [1.35, 1.38, 1.36], a: 0xa09c90, b: 0x77726a, pale: 1 },
   { kind: "cedar", sp: "cedar", seed: 9, bark: "cedar", tint: [1, 0.97, 0.94], a: 0x6d5a4a, b: 0x54463a },
   { kind: "cedar", sp: "cedar", seed: 77, bark: "cedar", tint: [1, 0.97, 0.94], a: 0x6d5a4a, b: 0x54463a },
 ];
@@ -38,6 +44,8 @@ const PLACE = `
 attribute vec4 place,turn;
 uniform vec3 eye;uniform vec4 band;uniform float time,pxScale,zoom;uniform vec4 flatCam;
 vec3 rot(vec3 v){return vec3(turn.x*v.x+turn.y*v.z,v.y,turn.x*v.z-turn.y*v.x);}
+// turn.w = lean number + seed: the stem is sheared to one side, by the same amount in every range
+vec3 stand(vec3 q){float n=floor(turn.w),a=mod(n,16.)*.392699,k=floor(n/16.)*.06*max(q.y,0.);return q+place.xyz+vec3(cos(a)*k,0.,sin(a)*k);}
 float reach(){return distance(eye.xz,place.xz)*turn.z*zoom;}
 // light morning air: slow lean plus a small shiver at the tips
 vec3 wind(vec3 p,float k){
@@ -65,7 +73,7 @@ attribute vec4 axis,prop;
 varying vec3 wp,vT;varying vec2 vS;varying vec4 vInfo;
 ${PLACE}
 void main(){
- vec3 p=wind(rot(position)*place.w+place.xyz,prop.z),T=rot(axis.xyz);
+ vec3 p=wind(stand(rot(position)*place.w),prop.z),T=rot(axis.xyz);
  float r=prop.x*prop.x*.06*mix(1.,place.w,.7),w=1.;
  ${BAND}
  vec3 V;float px;
@@ -80,7 +88,7 @@ void main(){
  #ifndef CASTER
  w=smoothstep(band.x,mix(band.x,band.y,.5),d)*(1.-smoothstep(mix(band.z,band.w,.5),band.w,d));
  if(mirroring>.5)w=max(w,step(d,band.y)*NEARMIRROR);
- w*=smoothstep(.1,.4,distance(cameraPosition,p));
+ w*=smoothstep(.16,.42,distance(cameraPosition,p));
  #endif
  #endif
  vec3 S=cross(T,V);float l=length(S);S=l>1e-3?S/l:vec3(1.,0.,0.);
@@ -133,8 +141,8 @@ attribute vec4 info;attribute vec3 norm;attribute float flex;attribute vec2 st;
 varying vec3 wp,vN;varying vec2 vU;varying vec4 vInfo;varying float vFade;flat varying float vSeed;varying vec3 vRel;
 ${PLACE}
 void main(){
- vSeed=turn.w;
- vec3 q=rot(position)*place.w,p=wind(q+place.xyz,flex*2.);
+ vSeed=fract(turn.w);
+ vec3 q=rot(position)*place.w,p=wind(stand(q),flex*2.);
  ${BAND}
  vFade=1.;
  #ifndef BAKE
@@ -184,18 +192,17 @@ void main(){
    shut=1.-near*.8*smoothstep(.03,.22,max(textureGrad(barkN,uv+sl,du,dv).b-h,textureGrad(barkN,uv+sl*2.2,du,dv).b-h-.05));
   }
  }
- a=lin(textureGrad(bark,uv,du,dv).rgb)*tint;m=textureGrad(barkN,uv,du,dv).rgb;
+ a=lin(textureGrad(bark,uv,du,dv).rgb);a=mix(a,lum(a)*vec3(1.07,1.,.91),.55)*tint;m=textureGrad(barkN,uv,du,dv).rgb;
  // height against its surroundings: dark furrows, worn grey ridges
  float hd=m.z-textureLod(barkN,uv,5.5).z;groove=mix(mix(.34,1.16,smoothstep(-.13,.10,hd)),1.,fine*.8);
  a*=groove*mix(vec3(1.06,1.,.92),vec3(.98,1.,1.02),smoothstep(-.05,.1,hd));
  #else
- a=tex3(bark,uv)*tint*.92;m=texture2D(barkN,uv).rgb;
+ a=tex3(bark,uv);a=mix(a,lum(a)*vec3(1.07,1.,.91),.55)*tint*.92;m=texture2D(barkN,uv).rgb;
  #endif
  // young wood is smoother and carries the twig colour
  vec3 y=mix(twigA,twigB,vInfo.w)*mix(1.,clamp(lum(tex3(smoothB,vU*1.7))/.15,.3,2.2),.8);
  y*=.8+.5*vn(vU*vec2(60.,14.));
  a=mix(a,y,fine*.85);
- a=mix(a,lum(a)*vec3(1.05,1.,.93),.35)*.9; // January bark is greyer than the scans
  float patchy=vn(vU*vec2(2.3,.9)+vInfo.w*40.);
  #ifdef SYC
  // sycamore: brown plates low down, then peeling to cream, grey and olive
@@ -232,6 +239,9 @@ void main(){
   #endif
  }
  #endif
+ #ifdef PALE
+ {float q=vn(vU*vec2(46.,38.))*.5+vn(vU*vec2(19.,15.)+4.)*.5;a=mix(a,mix(vec3(.17,.155,.13),vec3(.46,.47,.43),smoothstep(.36,.56,q)),.75);}
+ #endif
  a=mix(a,a*vec3(.8,.9,.66),smoothstep(.45,.9,patchy)*max(0.,-G.z*.6+.3)*.6);
  a*=mix(.7,1.,smoothstep(0.,.16,vInfo.z+patchy*.05));
  #ifdef BAKE
@@ -248,7 +258,7 @@ attribute vec4 info;attribute vec3 norm;attribute float flex;attribute vec2 st;
 varying vec3 wp,vN;varying vec2 vU;varying vec4 vInfo;varying float vFade;
 ${PLACE}
 void main(){
- vec3 p=wind(rot(position)*place.w+place.xyz,flex*2.);
+ vec3 p=wind(stand(rot(position)*place.w),flex*2.);
  ${BAND}
  vFade=1.;
  #ifndef BAKE
@@ -301,15 +311,16 @@ void main(){
  float s=D.x*place.w,el=clamp(to.y/length(to),-.5,.9);
  vec2 q=position.xy;
  vec3 p=place.xyz+R*q.x*s+vec3(0.,(q.y*.5+.5)*2.*s+D.y*place.w,0.);
+ {float n=floor(turn.w),a=mod(n,16.)*.392699,k=floor(n/16.)*.06*max(p.y-place.y,0.);p+=vec3(cos(a)*k,0.,sin(a)*k);}
  // seen from above the card leans back a little
  p-=normalize(vec3(to.x,0.,to.z))*(q.y*.5+.5)*s*max(el,0.)*.9;
  vec2 c=q*.5+.5;
  vUv=vec4((mod(k0,AZ)+c.x)/AZ,(turn.y+c.y)/float(NV),(mod(k0+1.,AZ)+c.x)/AZ,0.);
  #ifdef CASTER
- vMix=vec3(step(.5,f),1.,turn.w);
+ vMix=vec3(step(.5,f),1.,fract(turn.w));
  #else
  float e=smoothstep(band.x,mix(band.x,band.y,.5),d);
- vMix=vec3(smoothstep(.3,.7,f),e,turn.w);
+ vMix=vec3(smoothstep(.3,.7,f),e,fract(turn.w));
  #endif
  vC=q;vRight=R;vTo=normalize(vec3(to.x,0.,to.z));wp=p;
  gl_Position=vMix.y<=.002?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);
@@ -415,9 +426,9 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile, keepOut })
     const col = { twigA: { value: hex(s.a) }, twigB: { value: hex(s.b) }, tint: { value: new ye.Vector3(...s.tint) }, bark: { value: tex["bark_" + s.bark] }, barkN: { value: tex["bark_" + s.bark + "_n"] }, dim: { value: DIM[s.bark] }, lich: { value: s.bark === "cedar" ? 0 : s.bark === "smooth" ? 1.15 : 1 } };
     const k = 14 / Math.min(15, Math.max(5, m.top)), lists = [inst(40), inst(220), inst(900), inst(360)];
     const bands = [new ye.Vector4(-2, -1, ...fade[0]), new ye.Vector4(...fade[0], ...fade[1]), new ye.Vector4(...fade[1], ...fade[2])];
-    const syc = s.syc ? { SYC: 1 } : {};
+    const syc = s.syc ? { SYC: 1 } : s.pale ? { PALE: 1 } : {};
     m.lods.forEach((l, i) => {
-      const list = lists[i], caster = i === 3, P = caster ? 4 : i === 0 ? 1 : 3, band = { value: bands[i] }, near = i === 1 ? { NEARMIRROR: "1." } : {};
+      const list = lists[i], caster = i === 3, P = caster ? 4 : i === 0 || s.near ? 1 : 3, band = { value: bands[i] }, near = i === 1 ? { NEARMIRROR: "1." } : {};
       if (l.tube.v) put(geo("tube", l.tube, list), caster ? depthTube : mat(TUBE_V, TUBE_F, { ...col, band }, { ...syc, ...near, ...(i === 2 ? { FADES: 1 } : {}) }), list, P, 0);
       if (l.card.v) put(geo("card", l.card, list), caster ? depthCard : mat(CARD_V, CARD_F, { ...col, band }, near, { alphaToCoverage: true }), list, P, 0);
       if (l.rib.v) put(geo("rib", l.rib, list), caster ? depthRib : mat(RIB_V, RIB_F, { ...col, band }, near, blend), list, P, 3 + (2 - i) * 0.1);
@@ -459,7 +470,7 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile, keepOut })
         if (!src.v) continue;
         const g = geo(kind, src, list);
         g.instanceCount = AZ;
-        const m = new ye.Mesh(g, mat(V, F, f.col, { BAKE: 1, ...(f.syc ? { SYC: 1 } : {}) }, o));
+        const m = new ye.Mesh(g, mat(V, F, f.col, { BAKE: 1, ...(f.syc ? { SYC: 1 } : f.pale ? { PALE: 1 } : {}) }, o));
         m.frustumCulled = false; m.renderOrder = kind === "rib" ? 1 : 0;
         sc.add(m); temp.push(g, m.material);
       }
@@ -523,15 +534,31 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile, keepOut })
   const byKind = {};
   fams.forEach((f) => (byKind[f.kind] ||= []).push(f));
   const pick = rng(4242);
-  function add(kind, x, y, z, h, yaw = 0) {
+  // lean: how far the top is displaced to x and z, as a share of the height
+  const tilt = (lx, lz) => { const k = Math.min(15, Math.round(Math.hypot(lx, lz) / 0.06)); return k * 16 + ((Math.round(Math.atan2(lz, lx) / 0.392699) + 16) & 15); };
+  const nearer = (f, s) => f.near ? f.near : f.kind === "cedar" ? 0.85 : Math.min(2.6, Math.max(0.9, 14 / (f.top * s)));
+  function add(kind, x, y, z, h, yaw = 0, lx, lz) {
     const set = byKind[kind];
     if (!set) return;
     // the rarer form of a kind is listed last
     const r = pick(), f = set[set.length - 1].rare ? (r < set[set.length - 1].rare ? set[set.length - 1] : set[Math.floor(pick() * (set.length - 1))]) : set[Math.floor(r * set.length)];
     if (f.sp === "cedar") h = Math.min(h, 8 + 1.5 * pick());
+    if (lx === undefined) { const a = yaw * 7, k = f.sp === "cedar" ? 0 : 0.09 * ((yaw * 31) % 1); lx = Math.cos(a) * k; lz = Math.sin(a) * k; }
     if (keepOut?.(x, z, h)) return;
-    store.push([x, y, z, h / f.top, yaw, f.v]);
+    store.push([x, y, z, h / f.top, yaw, f.v, tilt(lx, lz)]);
   }
+  // Undergrowth is not stored: it is worked out for a square of chunks around the viewer. sowing(x0, z0, size, put)
+  const SIDE = 32, GRID = 7, ROOM = 760;
+  let sowing = null, chunkOf, fill, slot = 0;
+  const sow = (f) => { sowing = f; };
+  const set1 = (i, x, y, z, s, yaw, v, seed, lean) => {
+    X[i] = x; Y[i] = y; Z[i] = z; SC[i] = s; YAW[i] = yaw; C[i] = Math.cos(yaw); SN[i] = Math.sin(yaw); V[i] = v; SD[i] = lean + Math.min(0.998, seed); K[i] = nearer(fams[v], s);
+  };
+  const place = (kind, x, y, z, h, yaw, lx, lz) => {
+    if (fill[slot] >= ROOM || keepOut?.(x, z, h)) return;
+    const f = byKind[kind][0], i = N + slot * ROOM + fill[slot]++;
+    set1(i, x, y, z, h / f.top, yaw, f.v, (x * 7.31 + z * 3.77) % 1, tilt(lx, lz));
+  };
   // lit: [x, z, length]: trees standing between that spot and the sun throw no shade (the plants there were photographed in sun)
   let clear;
   function finish(lit = []) {
@@ -542,13 +569,12 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile, keepOut })
       return al > -w && al < L && Math.abs(ac) < w;
     }));
     N = store.length;
-    [X, Y, Z, C, SN, SC, K, SD, YAW] = Array.from({ length: 9 }, () => new Float32Array(N));
-    V = new Uint8Array(N); order = new Uint32Array(N); bin = new Uint32Array(N);
-    store.forEach(([x, y, z, s, yaw, v], i) => {
-      X[i] = x; Y[i] = y; Z[i] = z; SC[i] = s; YAW[i] = yaw; C[i] = Math.cos(yaw); SN[i] = Math.sin(yaw); V[i] = v; SD[i] = pick();
-      K[i] = fams[v].kind === "cedar" ? 0.85 : Math.min(2.6, Math.max(0.9, 14 / (fams[v].top * s)));
-    });
+    const all = N + (sowing ? GRID * GRID * ROOM : 0);
+    [X, Y, Z, C, SN, SC, K, SD, YAW] = Array.from({ length: 9 }, () => new Float32Array(all));
+    V = new Uint8Array(all); order = new Uint32Array(all); bin = new Uint32Array(all);
+    store.forEach(([x, y, z, s, yaw, v, lean = 0], i) => set1(i, x, y, z, s, yaw, v, pick(), lean));
     store.length = 0;
+    chunkOf = new Float64Array(GRID * GRID).fill(NaN); fill = new Uint32Array(GRID * GRID);
   }
   const push = (l, i, c, s) => {
     if (l.n >= l.cap) return;
@@ -572,23 +598,33 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile, keepOut })
     const wide = Math.hypot(x - castX, z - castZ) > 4, sx = St.sun.value.x, sz = St.sun.value.z, sl = Math.hypot(sx, sz), lx = sx / sl, lz = sz / sl;
     if (wide) { farCast.n = 0; castX = x; castZ = z; }
     let m = 0;
-    for (let i = 0; i < N; i++) {
-      const dx = X[i] - x, dz = Z[i] - z, d2 = dx * dx + dz * dz;
-      if (d2 > REACH * REACH) continue;
+    const see = (i) => {
+      const dx = X[i] - x, dz = Z[i] - z, d2 = dx * dx + dz * dz, f = fams[V[i]];
+      if (d2 > (f.reach ? f.reach * f.reach : REACH * REACH)) return;
       if (d2 < 9000 && !clear[i]) { // sun side first: those throw shade here
         const al = dx * lx + dz * lz, ac = dx * lz - dz * lx;
-        if (al > -36 && al < 62 && ac > -40 && ac < 40 && (d2 < 150 || fams[V[i]].kind !== "brush")) push(fams[V[i]].lists[3], i, C[i], SN[i]);
+        const t = f.top * SC[i];
+        if (al > -12 - t * 1.7 && al < 14 + t * 3.4 && Math.abs(ac) < 12 + t * 2 && (d2 < 110 || !(f.near || f.kind === "brush"))) push(f.lists[3], i, C[i], SN[i]);
       }
-      if (wide && d2 < 52900 && !clear[i]) push(farCast, i, YAW[i], V[i]);
-      if (d2 > 200 && hidden(X[i], Z[i])) continue;
-      const d = Math.sqrt(d2), e = d * K[i] * zoom, L = fams[V[i]].lists;
+      if (wide && d2 < 52900 && !f.near && !clear[i]) push(farCast, i, YAW[i], V[i]);
+      const h = f.top * SC[i];
+      if (d2 > 4 && hidden(X[i], Z[i], Math.min(15, 2.5 + h))) return;
+      const d = Math.sqrt(d2), e = d * K[i] * zoom, L = f.lists;
       if (e < e0) push(L[0], i, C[i], SN[i]);
       if (e < e1) push(L[1], i, C[i], SN[i]);
       if (e > s2 && e < e2) push(L[2], i, C[i], SN[i]);
       if (e > s3) {
-        const h = fams[V[i]].top * SC[i];
-        if (d > TALL[0] && h < (d > TALL[1] ? 7 : 3)) continue;
+        if (d > TALL[0] && h < (d > TALL[1] ? 7 : 3)) return;
         const b = Math.min(1023, Math.floor((1 - d / REACH) * 1024)); order[m] = i; bin[m++] = b; heads[b + 1]++; }
+    };
+    for (let i = 0; i < N; i++) see(i);
+    if (sowing) {
+      const c0 = Math.floor(x / SIDE) - (GRID >> 1), r0 = Math.floor(z / SIDE) - (GRID >> 1);
+      for (let r = r0; r < r0 + GRID; r++) for (let c = c0; c < c0 + GRID; c++) {
+        slot = (((r % GRID) + GRID) % GRID) * GRID + (((c % GRID) + GRID) % GRID);
+        if (chunkOf[slot] !== c * 4096 + r) { chunkOf[slot] = c * 4096 + r; fill[slot] = 0; sowing(c * SIDE, r * SIDE, SIDE, place); }
+        for (let i = N + slot * ROOM, e = i + fill[slot]; i < e; i++) see(i);
+      }
     }
     // far to near, so that soft edges stack properly
     for (let b = 0; b < 1024; b++) heads[b + 1] += heads[b];
@@ -606,7 +642,7 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile, keepOut })
     if (wide) send(farCast);
   }
   // test view: only these specimens [x, y, z, number]
-  function lone(list) { list.forEach(([x, y, z, v]) => store.push([x, y, z, 1, 0.6, v])); finish(); }
+  function lone(list) { list.forEach(([x, y, z, v]) => store.push([x, y, z, 1, 0.6, v])); sowing = null; finish(); }
   const stats = () => {
     const o = { trees: N, far: far.n, tris: 0, shadow: 0, l: [0, 0, 0, 0] };
     for (const f of fams) f.lists.forEach((l, i) => { o.l[i] += l.n; for (const m of l.meshes || []) o[i === 3 ? "shadow" : "tris"] += (m.geometry.index.count / 3) * l.n; });
@@ -620,7 +656,7 @@ export function makeTrees({ St, scene, renderer, camera, tex, mobile, keepOut })
     atlas = bakeTrees(); own.impA.value = atlas[0].texture; own.impB.value = atlas[1].texture;
     own.flatCam.value.w = 0;
   }
-  return { add, finish, update, lone, snag, stats, fams, rebake };
+  return { add, sow, finish, update, lone, snag, stats, fams, rebake };
 }
 
 // albedo and normal of a flat scene, as premultiplied colour with mip levels
@@ -673,7 +709,7 @@ function bakeLeaves(renderer, mat, own, St) {
       stroke(x, y, Math.cos(d), Math.sin(d), st * 1.15, 0.0036, 0.0032, c0, z);
       x += Math.cos(d) * st; y += Math.sin(d) * st;
       const k = i & 1 ? 1 : -1, l = (0.055 * Math.sin(Math.PI * Math.min(1, 0.25 + 0.75 * t)) + 0.016) * (0.6 + 0.8 * R()), e = d + k * (0.55 + 0.3 * R());
-      const c = tone(mixc(mixc(dark, olive, R()), bronze, R() * R()));
+      const c = tone(mixc(mixc(dark, olive, R()), bronze, 0.5 * R() * R()));
       stroke(x, y, Math.cos(e), Math.sin(e), l, 0.0034, 0.0024, c, z + 0.01);
       for (const g of [0.4, 0.72]) { const q = e + (R() < 0.5 ? 1 : -1) * 0.6, m = l * 0.55 * (1.2 - g); stroke(x + Math.cos(e) * l * g, y + Math.sin(e) * l * g, Math.cos(q), Math.sin(q), m, 0.0031, 0.0022, tone(mixc(dark, olive, 0.3 + 0.7 * R())), z + 0.02); }
     }
@@ -701,12 +737,33 @@ function bakeLeaves(renderer, mat, own, St) {
     }
     stroke(cx - ca * L * 0.14, cy - sa * L * 0.14, ca, sa, L * 0.16, L * 0.012, L * 0.01, vein, z);
   };
-  const rust = [0x7c5738, 0x6f4c33, 0x8a6a4a, 0x664a38].map(lin);
+  const rust = [0x74563e, 0x654a37, 0x80664b, 0x5b4638].map(lin);
   for (let i = 0; i < 4; i++) blade((i & 1) * 0.5 + 0.25, 1 + (i >> 1) * 0.5 + 0.08, Math.PI / 2, 0.4, 0.15, 3.5, rust[i], mixc(rust[i], lin(0xb79a76), 0.45), 0);
+  // small leaves, four pictures in the quarter next to the oak leaves: olive sprig, russet sprig, greenbrier, yellow greenbrier
+  for (let c = 0; c < 4; c++) {
+    const x0 = 1 + (c & 1) * 0.5 + 0.25, y0 = 1 + (c >> 1) * 0.5 + 0.03;
+    if (c < 2) {
+      const tones = (c ? [0x675144, 0x59473d, 0x70604b, 0x615442] : [0x555941, 0x626244, 0x4d523b, 0x6e6849]).map(lin), twig = lin(0x6b5547);
+      let x = x0, y = y0, d = Math.PI / 2;
+      for (let i = 0; i < 7; i++) {
+        stroke(x, y, Math.cos(d), Math.sin(d), 0.062, 0.006, 0.005, twig, -0.1);
+        x += Math.cos(d) * 0.058; y += Math.sin(d) * 0.058; d += (R() - 0.5) * 0.35;
+        for (const k of [1, -1]) if (R() < 0.85) { const t = tones[Math.floor(R() * 4)]; blade(x, y, d + k * (0.7 + 0.5 * R()), 0.1 + 0.045 * R(), 0.034 + 0.01 * R(), 0, t, mixc(t, lin(0xb5a67c), 0.3), R() * 0.2); }
+      }
+    } else {
+      const t = lin(c === 2 ? 0x6d7540 : 0x989048), L = 0.4, v = P.length / 3, n = 22; // heart shaped
+      for (let i = 0; i <= n; i++) {
+        const u = i / n, w = 0.2 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.48)), 0.75) * (1 + 0.04 * Math.sin(i * 2.3)), s = mixc(t, lin(0x8a6a35), Math.max(0, R() - 0.72) * 2);
+        for (const k of [-1, -0.5, 0, 0.5, 1]) { P.push(x0 + k * w, y0 + 0.03 + u * L - 0.05 * Math.abs(k) * (1 - u), 0); N.push(k * 0.6, 0.15, 0.8); C.push(...(k ? mixc(s, [0.03, 0.03, 0.01], 0.18 * R()) : mixc(t, lin(0xc6c58a), 0.4))); }
+        if (i) for (let k = 0; k < 4; k++) { const a = v + (i - 1) * 5 + k, b = v + i * 5 + k; I.push(a, a + 1, b, b, a + 1, b + 1); }
+      }
+      stroke(x0, y0 - 0.02, 0, 1, 0.07, 0.007, 0.006, lin(0x6d6b3a), 0);
+    }
+  }
   return finishSheet();
   function finishSheet() {
     // mistletoe: paired paddles on forked stems
-    const green = lin(0x59663a), pale = lin(0x8a9058), stem = lin(0x6b6c44);
+    const green = lin(0x525d3a), pale = lin(0x767c50), stem = lin(0x6b6c44);
     const fork = (x, y, a, L, k) => {
       stroke(x, y, Math.cos(a), Math.sin(a), L, 0.007, 0.005, stem, -0.1);
       const px = x + Math.cos(a) * L, py = y + Math.sin(a) * L;

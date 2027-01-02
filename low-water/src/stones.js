@@ -229,8 +229,8 @@ varying vec3 n;varying vec2 st;varying vec3 info;
 void main(){
  vec3 V=normalize(cameraPosition-wp),N=normalize(n);if(!gl_FrontFacing)N=N;if(dot(N,V)<0.)N=-N;
  vec3 al=lin(texture2D(low_st_leaf,st).rgb);float g=lum(al);
- vec3 tint=mix(vec3(1.3,.95,.62),vec3(1.08,1.,.86),info.x);
- al=mix(al,g*tint,.75)*mix(.6,1.4,info.y*info.y);
+ vec3 tint=mix(vec3(1.15,.97,.82),vec3(1.06,.99,.95),info.x);
+ al=mix(al,g*tint,.8)*mix(.3,.95,info.y*info.y*info.y);
  float rough=.7;soak(al,rough,wp.y-water,0.);
  float sh=sunshade(wp+N*.012),ao=.62+.38*clamp(N.y,0.,1.);
  vec3 c=leafSurf(al,N,V,ao,sh,.75);
@@ -244,7 +244,7 @@ void main(){float s=grow();mat3 M=layOn(.12);vec3 p=position;p.yz*=mix(.7,1.5,fr
 const TWIG_F = SHADE + `
 varying vec3 n;varying vec2 st;varying vec3 info;
 void main(){vec3 V=normalize(cameraPosition-wp),N=normalize(n);
- vec3 al=mix(vec3(.16,.12,.085),vec3(.33,.3,.26),info.x)*(.7+.5*fract(sin(floor(st.y*23.)*7.+info.y*90.)*41.));
+ vec3 al=mix(vec3(.13,.105,.08),vec3(.34,.32,.285),info.x)*(.7+.5*fract(sin(floor(st.y*23.)*7.+info.y*90.)*41.));
  float rough=.85;soak(al,rough,wp.y-water,0.);float sh=sunshade(wp+N*.01);
  gl_FragColor=vec4(haze(drown(surf(al,N,V,rough,.8,sh),V,sh)),1.);}`;
 const PEB_V = LAY + `
@@ -270,9 +270,9 @@ export function buildStones(scene, St, { along, rt, bin }) {
     return b;
   }));
   const t = [0, 0], twig = twigGeometry();
-  const leafOn = (x, z, y, s) => (looseAt(x, z, y, t)[0] > ((s * 7.13) % 1) ? 0.045 + 0.05 * ((s * 31.7) % 1) : 0);
+  const leafOn = (x, z, y, s) => (looseAt(x, z, y, t)[0] > ((s * 7.13) % 1) ? 0.036 + 0.05 * ((s * 31.7) % 1) ** 1.5 : 0);
   for (const [n, L, rows] of [[9000, 6, 3], [7000, 17, 2]]) fields.push(new Field(scene, leafGeometry(rows), pair(St, L, LEAF_V, LEAF_F, ye.DoubleSide), (n * k) | 0, L, leafOn));
-  fields.push(new Field(scene, twig, pair(St, 15, TWIG_V, TWIG_F, ye.FrontSide), (700 * k) | 0, 15, (x, z, y, s) => (looseAt(x, z, y, t)[0] > ((s * 7.13) % 1) ? 0.1 + 0.35 * ((s * 31.7) % 1) ** 2 : 0)));
+  fields.push(new Field(scene, twig, pair(St, 15, TWIG_V, TWIG_F, ye.FrontSide), (1100 * k) | 0, 15, (x, z, y, s) => (looseAt(x, z, y, t)[0] > ((s * 7.13) % 1) ? 0.1 + 0.35 * ((s * 31.7) % 1) ** 2 : 0)));
   const peb = pair(St, 9, PEB_V, stoneF, ye.FrontSide);
   for (const m of models("creek")) fields.push(new Field(scene, geo(bin, m, 2), peb, (560 * k) | 0, 9, (x, z, y, s) => (y > -0.5 && looseAt(x, z, y, t)[1] > ((s * 7.13) % 1) ? 0.022 + 0.05 * ((s * 31.7) % 1) ** 3 : 0)));
 }

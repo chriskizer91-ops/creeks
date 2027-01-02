@@ -7,7 +7,7 @@ const KIND = { driftlog: ["log", "snag"], rootwad: ["roots"], sticks: ["sticks"]
 const NEAR = { log: [16, 75], snag: [18, 90], roots: [20, 100], stump: [14, 70], sticks: [60, 60] };
 
 // the scans are dark forest wood; drift on a Texas creek is sun-bleached
-const TINT = { log: [2.7, 2.5, 2.25], snag: [1.7, 1.64, 1.55], roots: [1.75, 1.6, 1.45], stump: [1.5, 1.42, 1.32], sticks: [2.3, 2.1, 1.9] };
+const TINT = { log: [2.7, 2.5, 2.25], snag: [1.7, 1.64, 1.55], roots: [1.75, 1.6, 1.45], stump: [1.5, 1.42, 1.32], sticks: [1.6, 1.52, 1.42] };
 
 // place = x,y,z,scale  turn = cos,sin of yaw, slope along the log, seed
 const VS = `

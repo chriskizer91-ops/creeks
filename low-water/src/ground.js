@@ -174,7 +174,13 @@ void zones(vec3 p,float steep){
   road=max(0.,smoothstep(.3,.62,f+(n1.b-.5)*.55+(n1.a-.5)*.2));
   road=max(road,1.-smoothstep(.1,.9,S+(n1.b-.5)*1.1));
  }
- if(road>0.){float worn=smoothstep(.35,.65,n1.g*.5+n2.r*.3+n3.b*.25);for(int i=0;i<7;i++)w[i]*=1.-road;w[5]+=road*(.5+.5*worn);w[1]+=road*.62*(1.-worn);w[2]+=road*cell.g*.35*n1.b;}
+ if(road>0.){
+  float worn=smoothstep(.35,.65,n1.g*.5+n2.r*.3+n3.b*.25);
+  float leafy=smoothstep(.3,.62,cell.g+(n1.b-.5)*.25); // under trees the path is trodden leaves, here and there worn to the soil
+  for(int i=0;i<7;i++)w[i]*=1.-road;
+  w[5]+=road*(.5+.5*worn)*(1.-leafy);w[1]+=road*.62*(1.-worn)*(1.-leafy);w[2]+=road*cell.g*.35*n1.b*(1.-leafy);
+  w[2]+=road*leafy*(.95-.2*worn);w[1]+=road*leafy*(.3+.35*worn);
+ }
 }
 `.replace(/WOOD(.)/g, (_, k) => [WOOD0, WOOD1][k].toFixed(2));
 
@@ -186,7 +192,7 @@ export function looseAt(x, z, y, out) {
   const T = CELL[o] / 5 - 13, S = CELL[o + 2] / 16 - 5, tree = CELL[o + 1] / 255;
   const a = R(x / 9.7, z / 9.7), b = R(z / 41, x / 41); // noise texels
   const n = REL[a + 1] / 255 - 0.5 + (REL[b + 1] / 255 - 0.5) * 1.3, up = smooth(2.1, 3.6, T + n * 3.4 + Math.min(y, 1.6) * 0.9);
-  const clear = smooth(0.1, 0.9, S + (REL[a + 2] / 255 - 0.5) * 1.1), wood = smooth(WOOD0, WOOD1, tree + n * 0.34);
+  const clear = Math.max(smooth(0.1, 0.9, S + (REL[a + 2] / 255 - 0.5) * 1.1), 0.72 * smooth(0.3, 0.6, tree)), wood = smooth(WOOD0, WOOD1, tree + n * 0.34);
   const drift = smooth(0.08, 0.3, REL[a + 1] / 255 - 0.5 + (REL[b + 0] / 255 - 0.5) * 0.5) * smooth(0.1, 0.35, y);
   out[0] = clear * (up * (0.05 + 0.95 * Math.max(wood, (1 - smooth(7, 13, T)) * smooth(-0.25, 0.15, n))) + (1 - up) * (0.06 + 0.7 * drift)) * smooth(0.02, 0.1, y);
   out[1] = clear * (1 - up) * (0.25 + 0.75 * smooth(-0.06, 0.14, REL[b + 2] / 255 - 0.43 + (REL[a + 2] / 255 - 0.5) * 0.7));
@@ -278,6 +284,7 @@ void main(){
  al*=mix(vec3(1.),vec3(.80,.77,.71)*(.72+.62*n3.g),clamp(w[0]+w[6],0.,1.)*(1.-stone));
  float gw=w[4]/(w[0]+w[1]+w[2]+w[3]+w[4]+w[5]+w[6]+.001);
  al*=mix(vec3(1.),mix(vec3(1.05,1.,.93),vec3(.84,.9,.84),smoothstep(.35,.7,n2.a*.7+n1.g*.3)),gw*.8);
+ al*=mix(vec3(1.),vec3(.75,.715,.72),clamp((w[2]+w[3])/(w[0]+w[1]+w[2]+w[3]+w[4]+w[5]+w[6]+.001),0.,1.)); // old leaves, damp and grey-brown
  al*=mix(vec3(1.),vec3(.5,.49,.5),stone)*mix(vec3(1.),vec3(1.03,1.,.93),min(w[5],1.));
  air*=mix(1.,.45+.57*mid,far1);
  al=mix(al,air*(.72+.55*lum(al)/.17*.5)*vec3(.98,.96,.94),far1);
@@ -377,14 +384,14 @@ function gridParts() {
   return [null, [0, 0], [1, 0], [0, 1], [1, 1]].map((hole) => quads.map(([x, z]) => make(x, z, hole)));
 }
 
-export function buildGround(scene, St, { rt, trail, trailSize, trailBox, shade, tex, along }) {
+export function buildGround(scene, St, { rt, trail, trailSize, trailBox, shade, cover, tex, along }) {
   const mobile = matchMedia("(pointer:coarse)").matches;
   N = mobile ? 96 : 144;
   Object.assign(St, groundUniforms);
   Object.assign(St, farUniforms);
   const cell = new Uint8Array(NX * NZ * 4);
   for (let i = 0, k = 0, o = 0; i < NX * NZ; i++, k += 6, o += 4)
-    (cell[o] = rt[k + 2]), (cell[o + 1] = Math.max(rt[k + 3], Math.min(255, shade[i] * 1.3))), (cell[o + 2] = rt[k + 4]), (cell[o + 3] = rt[k + 5]);
+    (cell[o] = rt[k + 2]), (cell[o + 1] = Math.max(rt[k + 3], Math.min(255, shade[i] * 1.3), cover[i])), (cell[o + 2] = rt[k + 4]), (cell[o + 3] = rt[k + 5]);
   for (let t = 3; t < 92; t++) for (let d = -15; d <= 15; d++) {
     const [x, z] = along(t, d), o = (Math.round(z / AE) * NX + Math.round(x / AE)) * 4;
     cell[o + 3] = 255 * (1 - smooth(70, 92, t)) * smooth(3.5, 5.5, Math.abs(d)) * (1 - smooth(13 - t * 0.06, 15 - t * 0.06, Math.abs(d)));
