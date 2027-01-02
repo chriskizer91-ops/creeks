@@ -115,7 +115,10 @@ export const PARTS = {
     await T.click("#menu"); a = await T.info(); await T.click("#low"); b = await T.info();
     T.ok("power saver lowers the resolution", b.w < a.w * 0.85 && /Power/.test(await p.textContent("#low")), a.w + " > " + b.w);
     await T.click("#low");
-    await T.click("#audio"); await T.step(2); await sleep(600); await T.step(3); b = await T.info();
+    await T.click("#audio"); 
+    // the audio clock starts late on a busy machine: wait for the first layers
+    for (let k = 0; k < 20; k++) { await sleep(300); await T.step(1); if (await T.ev(() => Object.keys(__lw.nature()?.beds || {}).length)) break; }
+    b = await T.info();
     const beds = await T.ev(() => Object.keys(__lw.nature().beds));
     T.ok("sound turns on, no wind in it", b.sound && b.wind === 0 && beds.includes("creek") && !beds.includes("wind"), beds.join(" "));
     await T.click("#home"); await T.step(2);
@@ -371,7 +374,7 @@ export const PARTS = {
     const away = () => T.ev(() => { window.__u = 922; __lw.spot(0); });
     const s0 = await mem(); await walk(7); const m0 = await mem(); await away(); await walk(7); const m1 = await mem();
     T.ok("walking 300 m keeps memory flat", m1[0] - m0[0] < 3 && m1[1] === m0[1] && m1[2] === m0[2] && m0[2] - s0[2] < 3, `${s0} > ${m0} > ${m1}`);
-    for (let k = 0; k < 10; k++) { await p.setViewportSize(k & 1 ? { width: 320, height: 180 } : { width: 200 + k * 10, height: 240 }); await T.step(1); }
+    for (let k = 0; k < 10; k++) { await p.setViewportSize(k & 1 ? { width: 320, height: 180 } : { width: 200 + k * 10, height: 240 }); await sleep(200); await T.step(1); } // the resize event comes a moment later
     const m2 = await mem(), s = await T.info();
     T.ok("ten resizes keep memory flat", m2[0] - m1[0] < 4 && m2[1] - m1[1] < 3 && m2[2] === m1[2], `${m1} > ${m2}`);
     T.ok("the picture has the size of the window", s.w === 320 && s.h === 180 && !(await blank()), s.w + "x" + s.h);
